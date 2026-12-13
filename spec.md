@@ -15,11 +15,11 @@ Dans la v1 :
 - Une seule liste : produits à acheter en haut, produits achetés en dessous, cochés et barrés.
 - Ajouter (vue dédiée, saisie à la chaîne), renommer, cocher, décocher, supprimer un produit.
 - Vider d'un coup tous les produits achetés (avec confirmation).
-- Catégories optionnelles (rayon, boutique) : créer, renommer, réordonner, supprimer. Changer la catégorie d'un produit, avec création de catégorie à la volée.
+- Catégories optionnelles (rayon, boutique), gestion simple : créer, renommer, réordonner, supprimer. Changer la catégorie d'un produit, avec création de catégorie à la volée. Une catégorie par défaut optionnelle pour l'ajout.
 - Favoris : un produit de la liste peut être marqué favori (avec sa catégorie). Les favoris sont proposés en auto-complétion pendant la saisie. Gérer les favoris (renommer, catégorie, supprimer).
 - Stockage local, sauvegardé et restauré par le Tool Manager.
 
-Hors v1 : réordonner les produits à la main, effacement automatique des achetés, synchronisation, ajout de favoris en lot, quantités et unités, listes multiples, notifications, réseau. Aucune permission Android.
+Hors v1 (réponses de Gauthier aux points 14, 19 et 20 du draft iOS) : réordonner les produits à la main, effacement automatique des achetés, synchronisation, ajout de favoris en lot, quantités et unités, listes multiples, notifications, réseau. Aucune permission Android.
 
 Backlog (nice to have) : partage de la liste en texte (GAU-608), partage par QR code entre deux Light Phone (GAU-609).
 
@@ -35,7 +35,7 @@ Un produit (`Item`) :
 | `purchased` | booléen | `false` à la création. |
 | `purchasedAt` | instant ou null | Renseigné quand le produit est coché, remis à null quand il est décoché. |
 
-Une catégorie (`Category`) : `id`, `name` (obligatoire, unique sans tenir compte de la casse). L'ordre des catégories est celui du tableau enregistré.
+Une catégorie (`Category`) : `id`, `name` (obligatoire, unique sans tenir compte de la casse). L'ordre des catégories est celui du tableau enregistré. Réglage `defaultCategoryId` (UUID ou null), enregistré dans le même fichier.
 
 Un favori (`Favorite`) : `id`, `name` (unique sans tenir compte de la casse), `categoryId` (ou null), `lastUsedAt` (dernier ajout à la liste depuis ce favori, ordonne les suggestions).
 
@@ -47,7 +47,7 @@ Stockage : `files/shared/shoppinglist/list.json` via `LightFileShare.writeBytes`
 
 - **Ajout** : le produit va à la fin des produits à acheter (de sa section). Un nom vide est refusé.
 - **Pas de doublon** : ajouter un nom déjà présent parmi les produits à acheter ne fait rien (message « X is already on the list »). Ajouter un nom présent parmi les achetés le décoche et le remet à la fin des produits à acheter (« X is back on the list »).
-- **Catégorie à l'ajout** : celle choisie sur l'écran d'ajout, sinon celle du favori de même nom, sinon aucune (« Other »).
+- **Catégorie à l'ajout** : celle choisie sur l'écran d'ajout, sinon celle du favori de même nom, sinon la catégorie par défaut si elle est réglée, sinon aucune (« Other »).
 - **Favori utilisé** : ajouter un produit qui a un favori de même nom met à jour `lastUsedAt`, et le nom du produit reprend la graphie du favori.
 - **Cocher** : le produit passe en tête des achetés (le dernier acheté en premier). Les achetés ne sont pas regroupés par catégorie.
 - **Décocher** : le produit revient à la fin des produits à acheter de sa section.
@@ -81,7 +81,7 @@ Composants natifs du SDK en priorité (`LightTopBar`, `LightBottomBar`, `LightTe
 
 - Fiche produit : titre « Product », champs `Name` (ouvre `editText`), `Category` (ouvre le sélecteur), `Favorite: ON / OFF` (toucher bascule). Barre : `CHECK` / `UNCHECK` et `TRASH` (confirmation « Delete this product? »).
 - Sélecteur de catégorie : « Other » (ou « Automatic » depuis l'ajout), les catégories, puis « New Category » qui ouvre `editText` et choisit la catégorie créée.
-- Écran Categories : liste des catégories, `+` pour en créer une, toucher pour renommer ou supprimer, mode réorganisation avec flèches `UP` / `DOWN`.
+- Écran Categories, volontairement simple : liste des catégories, `+` pour en créer une, toucher pour renommer ou supprimer, mode réorganisation avec flèches `UP` / `DOWN`. En tête, le champ `Default category` (« None » par défaut) : catégorie appliquée à l'ajout quand ni l'écran d'ajout ni un favori n'en donnent une. Supprimer cette catégorie remet le réglage à « None ».
 
 ### 4.4 Confirmations
 
