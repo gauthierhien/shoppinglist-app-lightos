@@ -1,0 +1,113 @@
+# Shopping List pour LightOS : spec v1
+
+Tool Light Phone III : une liste de courses unique. En haut les produits à acheter, regroupés par catégorie si l'utilisateur en a créé, en bas les produits achetés, cochés et barrés. Des favoris, proposés pendant la saisie, distinguent l'outil d'une simple liste de tâches. Interface en anglais (US), seule langue de LightOS. Id `com.gauthierhien.shoppinglist`, libellé « Shopping List » (« shoppinglist » partout en interne : dossier, dépôt, code, dossier de données).
+
+Principe : esprit LightOS, l'essentiel bien fait, rien de superflu.
+
+Linear : projet « Shopping List App LightOS » (P-GAU-30). Spike GAU-602, stories GAU-603 (S1 MVP liste) à GAU-607 (S5 soumission), backlog GAU-608 et GAU-609. Origine : le draft iOS `~/Projects/groceries-app` (jamais publié).
+
+Les points marqués **[spike]** dépendent du spike GAU-602 (branche `spike/autocomplete`, PR #1) et seront fixés après les tests de Gauthier.
+
+## 1. Périmètre
+
+Dans la v1 :
+
+- Une seule liste : produits à acheter en haut, produits achetés en dessous, cochés et barrés.
+- Ajouter (vue dédiée, saisie à la chaîne), renommer, cocher, décocher, supprimer un produit.
+- Vider d'un coup tous les produits achetés (avec confirmation).
+- Catégories optionnelles (rayon, boutique) : créer, renommer, réordonner, supprimer. Changer la catégorie d'un produit, avec création de catégorie à la volée.
+- Favoris : un produit de la liste peut être marqué favori (avec sa catégorie). Les favoris sont proposés en auto-complétion pendant la saisie. Gérer les favoris (renommer, catégorie, supprimer).
+- Stockage local, sauvegardé et restauré par le Tool Manager.
+
+Hors v1 : réordonner les produits à la main, effacement automatique des achetés, synchronisation, ajout de favoris en lot, quantités et unités, listes multiples, notifications, réseau. Aucune permission Android.
+
+Backlog (nice to have) : partage de la liste en texte (GAU-608), partage par QR code entre deux Light Phone (GAU-609).
+
+## 2. Modèle de données
+
+Un produit (`Item`) :
+
+| Champ | Type | Règle |
+|---|---|---|
+| `id` | UUID (texte) | Généré à la création. |
+| `name` | texte | Obligatoire, espaces de bord et doubles espaces retirés, une ligne. |
+| `categoryId` | UUID ou null | null = sans catégorie (affiché dans « Other »). Une catégorie supprimée remet ses produits à null. |
+| `purchased` | booléen | `false` à la création. |
+| `purchasedAt` | instant ou null | Renseigné quand le produit est coché, remis à null quand il est décoché. |
+
+Une catégorie (`Category`) : `id`, `name` (obligatoire, unique sans tenir compte de la casse). L'ordre des catégories est celui du tableau enregistré.
+
+Un favori (`Favorite`) : `id`, `name` (unique sans tenir compte de la casse), `categoryId` (ou null), `lastUsedAt` (dernier ajout à la liste depuis ce favori, ordonne les suggestions).
+
+Comparaison des noms : sans tenir compte de la casse ni des espaces de bord. « Other » n'est pas une catégorie enregistrée : c'est le titre de la section des produits sans catégorie.
+
+Stockage : `files/shared/shoppinglist/list.json` via `LightFileShare.writeBytes` (écriture atomique), visible et sauvegardé par le Tool Manager (dossier `shoppinglist`). Un seul fichier pour les trois collections, avec un champ `version: 1`. Un fichier illisible est renommé `list.json.bad` et le tool repart vide, comme To-do et Subscriptions. Après une restauration, `onToolManagerDataUpdate` recharge les données.
+
+## 3. Règles
+
+- **Ajout** : le produit va à la fin des produits à acheter (de sa section). Un nom vide est refusé.
+- **Pas de doublon** : ajouter un nom déjà présent parmi les produits à acheter ne fait rien (message « X is already on the list »). Ajouter un nom présent parmi les achetés le décoche et le remet à la fin des produits à acheter (« X is back on the list »).
+- **Catégorie à l'ajout** : celle choisie sur l'écran d'ajout, sinon celle du favori de même nom, sinon aucune (« Other »).
+- **Favori utilisé** : ajouter un produit qui a un favori de même nom met à jour `lastUsedAt`, et le nom du produit reprend la graphie du favori.
+- **Cocher** : le produit passe en tête des achetés (le dernier acheté en premier). Les achetés ne sont pas regroupés par catégorie.
+- **Décocher** : le produit revient à la fin des produits à acheter de sa section.
+- **Renommer** : le nom est remplacé ; un nom vide est refusé et l'ancien gardé.
+- **Supprimer** : le produit disparaît, après confirmation.
+- **Vider les achetés** : tous les achetés disparaissent, après confirmation. Les favoris ne sont jamais touchés.
+- **Sections** : tant qu'aucune catégorie n'existe, la liste est simple, sans en-tête. Dès qu'une catégorie existe, les produits à acheter sont regroupés par catégorie dans l'ordre des catégories, les produits sans catégorie dans « Other » en dernier. Une catégorie sans produit à acheter n'affiche pas de section.
+- **Favori ON / OFF** : marquer un produit favori crée un favori de même nom avec la catégorie du produit. Le démarquer supprime ce favori, sans toucher au produit.
+- **Supprimer une catégorie** : après confirmation, ses produits et ses favoris passent sans catégorie.
+
+## 4. Écrans
+
+Composants natifs du SDK en priorité (`LightTopBar`, `LightBottomBar`, `LightText`, `LightIcon`, `LightScrollView`, `LightTextField`), libellés de barre en CAPITALES, pas d'appui long ni de balayage, pas d'animation, molette laissée au système. LightOS n'a pas de boîte de dialogue : les confirmations sont des écrans à part (`ConfirmScreen` de To-do). BACK en haut à gauche et glissement vers la droite pour revenir.
+
+### 4.1 Liste (écran initial)
+
+- `LightTopBar` : titre « Shopping List ».
+- Ligne : à gauche `SELECT_OFF` (à acheter) ou `SELECT_ON` (acheté), toucher l'icône coche ou décoche. À droite le nom ; un acheté est en `strikethrough = true, lighten = true`. Toucher le nom ouvre la fiche produit.
+- En-têtes de section en petites capitales grisées (nom de catégorie, « OTHER », « PURCHASED »).
+- `LightBottomBar` : `CLEAR` (seulement s'il y a des achetés), un accès aux réglages (catégories et favoris), `+` (icône `ADD`).
+- Vide : « Nothing to buy. »
+
+### 4.2 Ajout
+
+- Vue dédiée, pas de feuille : titre « Add Product », champ en haut, clavier ouvert d'emblée.
+- Retour (touche Entrée) ou `ADD` ajoute le produit, vide le champ et garde le clavier pour le suivant. Une ligne de message confirme (« Added Milk to Dairy »). `DONE` revient à la liste.
+- « Category: … » sous le champ ouvre le sélecteur de catégorie (« Automatic » par défaut : règle de la section 3).
+- **[spike]** Clavier : `editText` confie la saisie à l'app clavier LightOS, qui ne rend le texte qu'à la validation ; le tool ne voit pas la frappe. L'auto-complétion impose donc le clavier LP3 embarqué du SDK (`LightEmbeddedLp3Keyboard`). À confirmer sur le LP3 (rendu, haptique).
+
+### 4.3 Fiche produit et catégories
+
+- Fiche produit : titre « Product », champs `Name` (ouvre `editText`), `Category` (ouvre le sélecteur), `Favorite: ON / OFF` (toucher bascule). Barre : `CHECK` / `UNCHECK` et `TRASH` (confirmation « Delete this product? »).
+- Sélecteur de catégorie : « Other » (ou « Automatic » depuis l'ajout), les catégories, puis « New Category » qui ouvre `editText` et choisit la catégorie créée.
+- Écran Categories : liste des catégories, `+` pour en créer une, toucher pour renommer ou supprimer, mode réorganisation avec flèches `UP` / `DOWN`.
+
+### 4.4 Confirmations
+
+- Supprimer un produit : « Delete this product? », barre `CANCEL` / `DELETE`.
+- Vider : « Clear n purchased products? » (« Clear 1 purchased product? » au singulier), barre `CANCEL` / `CLEAR`.
+- Supprimer une catégorie : « Delete this category? Its products move to Other. », barre `CANCEL` / `DELETE`.
+
+### 4.5 Favoris
+
+- Écran Favorites : liste des favoris par nom, toucher ouvre la fiche du favori (`Name`, `Category`, `TRASH`). Pas d'ajout en lot : on crée un favori depuis la fiche d'un produit.
+
+### 4.6 Auto-complétion **[spike]**
+
+- Variante retenue à choisir par Gauthier parmi : A suggestions sous le champ (jusqu'à 4, mises à jour à chaque touche), B complétion inline en gris, C favoris listés avant la saisie.
+- Règles communes : correspondance sans casse, les noms qui commencent par la saisie d'abord, puis ceux qui la contiennent, puis par usage récent. Les favoris déjà parmi les produits à acheter ne sont pas proposés ; les produits déjà dans la liste qui correspondent sont signalés en grisé « on the list ». Toucher une suggestion ajoute le produit aussitôt.
+
+## 5. Critères d'acceptation
+
+- Un produit ajouté apparaît à la fin de sa section ; un nom blanc n'ajoute rien ; un doublon ne crée rien et l'écran le signale.
+- Un produit acheté ressaisi revient dans les produits à acheter.
+- Cocher un produit le place en tête des achetés, coché et barré ; le décocher le remet dans sa section.
+- Dès qu'une catégorie existe, les produits sans catégorie apparaissent sous « Other ».
+- `CLEAR` n'apparaît que s'il y a des achetés et ne supprime qu'eux, après confirmation.
+- Taper le début d'un favori le propose ; le toucher l'ajoute avec la catégorie du favori.
+- `Favorite: ON` sur une fiche produit fait apparaître ce produit dans les suggestions ; `OFF` le retire.
+- Les données survivent à la fermeture du tool et à une sauvegarde puis restauration par le Tool Manager.
+- Un `list.json` illisible est renommé `.bad` et le tool démarre vide.
+- Le tool fonctionne en mode avion et ne demande aucune permission.
+- Aucun tiret cadratin dans l'interface, la doc ou le code.
