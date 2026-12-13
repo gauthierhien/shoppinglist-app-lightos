@@ -6,7 +6,7 @@ Principe : esprit LightOS, l'essentiel bien fait, rien de superflu.
 
 Linear : projet « Shopping List App LightOS » (P-GAU-30). Spike GAU-602, stories GAU-603 (S1 MVP liste) à GAU-607 (S5 soumission), backlog GAU-608 et GAU-609. Origine : le draft iOS `~/Projects/groceries-app` (jamais publié).
 
-Les points marqués **[spike]** dépendent du spike GAU-602 (branche `spike/autocomplete`, PR #1) et seront fixés après les tests de Gauthier.
+Le spike GAU-602 (branche `spike/autocomplete`, PR #1 fermée sans fusion, gardée comme référence) a tranché le 13 décembre 2026 : Gauthier retient la variante A (suggestions sous le champ) pour l'ajout et le champ `Favorite: ON / OFF` de la fiche produit pour les favoris.
 
 ## 1. Périmètre
 
@@ -14,7 +14,7 @@ Dans la v1 :
 
 - Une seule liste : produits à acheter en haut, produits achetés en dessous, cochés et barrés.
 - Ajouter (vue dédiée, saisie à la chaîne), renommer, cocher, décocher, supprimer un produit.
-- Vider d'un coup tous les produits achetés (avec confirmation).
+- Vider d'un coup tous les produits achetés (sans confirmation).
 - Catégories optionnelles (rayon, boutique), gestion simple : créer, renommer, réordonner, supprimer. Changer la catégorie d'un produit, avec création de catégorie à la volée. Une catégorie par défaut optionnelle pour l'ajout.
 - Favoris : un produit de la liste peut être marqué favori (avec sa catégorie). Les favoris sont proposés en auto-complétion pendant la saisie. Gérer les favoris (renommer, catégorie, supprimer).
 - Stockage local, sauvegardé et restauré par le Tool Manager.
@@ -53,7 +53,7 @@ Stockage : `files/shared/shoppinglist/list.json` via `LightFileShare.writeBytes`
 - **Décocher** : le produit revient à la fin des produits à acheter de sa section.
 - **Renommer** : le nom est remplacé ; un nom vide est refusé et l'ancien gardé.
 - **Supprimer** : le produit disparaît, après confirmation.
-- **Vider les achetés** : tous les achetés disparaissent, après confirmation. Les favoris ne sont jamais touchés.
+- **Vider les achetés** : tous les achetés disparaissent d'un toucher, sans confirmation (point 10 validé par Gauthier, comme le draft iOS). Les favoris ne sont jamais touchés.
 - **Sections** : tant qu'aucune catégorie n'existe, la liste est simple, sans en-tête. Dès qu'une catégorie existe, les produits à acheter sont regroupés par catégorie dans l'ordre des catégories, les produits sans catégorie dans « Other » en dernier. Une catégorie sans produit à acheter n'affiche pas de section.
 - **Favori ON / OFF** : marquer un produit favori crée un favori de même nom avec la catégorie du produit. Le démarquer supprime ce favori, sans toucher au produit.
 - **Supprimer une catégorie** : après confirmation, ses produits et ses favoris passent sans catégorie.
@@ -75,7 +75,7 @@ Composants natifs du SDK en priorité (`LightTopBar`, `LightBottomBar`, `LightTe
 - Vue dédiée, pas de feuille : titre « Add Product », champ en haut, clavier ouvert d'emblée.
 - Retour (touche Entrée) ou `ADD` ajoute le produit, vide le champ et garde le clavier pour le suivant. Une ligne de message confirme (« Added Milk to Dairy »). `DONE` revient à la liste.
 - « Category: … » sous le champ ouvre le sélecteur de catégorie (« Automatic » par défaut : règle de la section 3).
-- **[spike]** Clavier : `editText` confie la saisie à l'app clavier LightOS, qui ne rend le texte qu'à la validation ; le tool ne voit pas la frappe. L'auto-complétion impose donc le clavier LP3 embarqué du SDK (`LightEmbeddedLp3Keyboard`). À confirmer sur le LP3 (rendu, haptique).
+- Clavier : `editText` confie la saisie à l'app clavier LightOS, qui ne rend le texte qu'à la validation ; le tool ne voit pas la frappe. L'auto-complétion impose donc le clavier LP3 embarqué du SDK (`LightEmbeddedLp3Keyboard`). Rendu et haptique à vérifier sur le LP3 (S4).
 
 ### 4.3 Fiche produit et catégories
 
@@ -86,16 +86,15 @@ Composants natifs du SDK en priorité (`LightTopBar`, `LightBottomBar`, `LightTe
 ### 4.4 Confirmations
 
 - Supprimer un produit : « Delete this product? », barre `CANCEL` / `DELETE`.
-- Vider : « Clear n purchased products? » (« Clear 1 purchased product? » au singulier), barre `CANCEL` / `CLEAR`.
 - Supprimer une catégorie : « Delete this category? Its products move to Other. », barre `CANCEL` / `DELETE`.
 
 ### 4.5 Favoris
 
 - Écran Favorites : liste des favoris par nom, toucher ouvre la fiche du favori (`Name`, `Category`, `TRASH`). Pas d'ajout en lot : on crée un favori depuis la fiche d'un produit.
 
-### 4.6 Auto-complétion **[spike]**
+### 4.6 Auto-complétion
 
-- Variante retenue à choisir par Gauthier parmi : A suggestions sous le champ (jusqu'à 4, mises à jour à chaque touche), B complétion inline en gris, C favoris listés avant la saisie.
+- Variante A, retenue par Gauthier : jusqu'à 4 suggestions sous le champ, mises à jour à chaque touche. Pas de complétion inline ni de liste des favoris avant la saisie (variantes B et C écartées).
 - Règles communes : correspondance sans casse, les noms qui commencent par la saisie d'abord, puis ceux qui la contiennent, puis par usage récent. Les favoris déjà parmi les produits à acheter ne sont pas proposés ; les produits déjà dans la liste qui correspondent sont signalés en grisé « on the list ». Toucher une suggestion ajoute le produit aussitôt.
 
 ## 5. Critères d'acceptation
@@ -104,7 +103,7 @@ Composants natifs du SDK en priorité (`LightTopBar`, `LightBottomBar`, `LightTe
 - Un produit acheté ressaisi revient dans les produits à acheter.
 - Cocher un produit le place en tête des achetés, coché et barré ; le décocher le remet dans sa section.
 - Dès qu'une catégorie existe, les produits sans catégorie apparaissent sous « Other ».
-- `CLEAR` n'apparaît que s'il y a des achetés et ne supprime qu'eux, après confirmation.
+- `CLEAR` n'apparaît que s'il y a des achetés et ne supprime qu'eux, sans confirmation.
 - Taper le début d'un favori le propose ; le toucher l'ajoute avec la catégorie du favori.
 - `Favorite: ON` sur une fiche produit fait apparaître ce produit dans les suggestions ; `OFF` le retire.
 - Les données survivent à la fermeture du tool et à une sauvegarde puis restauration par le Tool Manager.
