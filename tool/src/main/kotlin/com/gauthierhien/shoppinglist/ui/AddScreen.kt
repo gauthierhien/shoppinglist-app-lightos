@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gauthierhien.shoppinglist.ShoppingListApp
+import com.gauthierhien.shoppinglist.logic.Categories
 import com.thelightphone.lp3Keyboard.ui.LayoutOptions
 import com.thelightphone.lp3Keyboard.ui.viewmodel.EnQwertyLp3KeyboardViewModel
 import com.thelightphone.lp3Keyboard.ui.viewmodel.Lp3KeyboardViewModel
@@ -42,12 +43,15 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.keyboard.LightEmbeddedLp3Keyboard
+import com.thelightphone.sdk.ui.lightClickable
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class AddViewModel(val app: ShoppingListApp) : LightViewModel<Unit>() {
     /** Kept here so the typed text survives leaving the screen and coming back (S2: category picker). */
     val field = TextFieldState()
-    /** What the last add did ("Added Milk"), cleared by the next key. */
+    /** null = automatic: the default category if one is set, else none. */
+    val pickedCategoryId = MutableStateFlow<String?>(null)
+    /** What the last add did ("Added Milk to Dairy"), cleared by the next key. */
     val note = MutableStateFlow<String?>(null)
 }
 
@@ -69,6 +73,8 @@ class AddScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AddView
     @Composable
     override fun Content() {
         val note by viewModel.note.collectAsState()
+        val pickedId by viewModel.pickedCategoryId.collectAsState()
+        val data by viewModel.app.repo.data.collectAsState()
         val field = viewModel.field
         val query = field.text.toString()
 
@@ -87,6 +93,16 @@ class AddScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AddView
 
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 2f.gridUnitsAsDp())) {
                 InputLine(query)
+                if (data.categories.isNotEmpty()) {
+                    LightText(
+                        text = "Category: " + (Categories.find(data, pickedId)?.name ?: "Automatic"),
+                        variant = LightTextVariant.Detail,
+                        lighten = true,
+                        modifier = Modifier
+                            .padding(top = 0.4f.gridUnitsAsDp())
+                            .lightClickable(onClickLabel = "Change category", onClick = ::pickCategory),
+                    )
+                }
                 note?.let {
                     LightText(text = it, variant = LightTextVariant.Detail, modifier = Modifier.padding(top = 0.4f.gridUnitsAsDp()))
                 }
@@ -124,10 +140,17 @@ class AddScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AddView
 
     /** Adds what is typed, clears the field and keeps the keyboard up for the next product. */
     private fun submit() {
-        val outcome = viewModel.app.repo.add(viewModel.field.text.toString())
+        val outcome = viewModel.app.repo.add(viewModel.field.text.toString(), viewModel.pickedCategoryId.value)
         val message = outcome.message ?: return
         viewModel.note.value = message
         viewModel.field.clearText()
+    }
+
+    /** The picked category stays for the next products, until changed. */
+    private fun pickCategory() {
+        navigateTo({ CategoryPickerScreen(it, viewModel.pickedCategoryId.value, noneLabel = "Automatic") }) { result ->
+            if (result is CategoryPick.Picked) viewModel.pickedCategoryId.value = result.categoryId
+        }
     }
 }
 

@@ -4,7 +4,8 @@ import com.gauthierhien.shoppinglist.model.Item
 
 /** What adding a name did, for the line under the field on the add screen. */
 sealed interface AddOutcome {
-    data class Added(val name: String) : AddOutcome
+    /** [category] is the name of the product's category, null for none. */
+    data class Added(val name: String, val category: String? = null) : AddOutcome
     /** The name was among the purchased products: it is unchecked and back on the list. */
     data class Restored(val name: String) : AddOutcome
     /** The name is already among the products to buy: nothing changes. */
@@ -14,7 +15,7 @@ sealed interface AddOutcome {
 
     val message: String?
         get() = when (this) {
-            is Added -> "Added $name"
+            is Added -> "Added $name" + (category?.let { " to $it" } ?: "")
             is Restored -> "$name is back on the list"
             is AlreadyThere -> "$name is already on the list"
             Empty -> null
@@ -45,18 +46,36 @@ object ShoppingList {
     fun purchased(list: List<Item>): List<Item> = list.filter { it.purchased }
 
     /**
-     * Adds [text] at the end of the products to buy. A name already to buy adds nothing; a
-     * purchased one is unchecked and moved back to the end of the products to buy.
+     * Adds [text] at the end of the products to buy, in [categoryId] (null: none). A name already
+     * to buy adds nothing; a purchased one is unchecked and moved back to the end of the products
+     * to buy, keeping its category unless [picked] says the user chose one on the add screen.
      */
-    fun add(list: List<Item>, text: String, id: String): Pair<List<Item>, AddOutcome> {
+    fun add(
+        list: List<Item>,
+        text: String,
+        id: String,
+        categoryId: String? = null,
+        picked: Boolean = false,
+        categoryName: (String?) -> String? = { null },
+    ): Pair<List<Item>, AddOutcome> {
         val name = clean(text) ?: return list to AddOutcome.Empty
         toBuy(list).firstOrNull { sameName(it.name, name) }?.let { return list to AddOutcome.AlreadyThere(it.name) }
         purchased(list).firstOrNull { sameName(it.name, name) }?.let { old ->
             val rest = list.filterNot { it.id == old.id }
-            val back = old.copy(purchased = false, purchasedAt = null)
+            val back = old.copy(purchased = false, purchasedAt = null, categoryId = if (picked) categoryId else old.categoryId)
             return (toBuy(rest) + back + purchased(rest)) to AddOutcome.Restored(old.name)
         }
-        return (toBuy(list) + Item(id = id, name = name) + purchased(list)) to AddOutcome.Added(name)
+        val item = Item(id = id, name = name, categoryId = categoryId)
+        return (toBuy(list) + item + purchased(list)) to AddOutcome.Added(name, categoryName(categoryId))
+    }
+
+    /** Moves the product to [categoryId] (null: none); a product to buy goes to the end of its new section. */
+    fun setCategory(list: List<Item>, id: String, categoryId: String?): List<Item> {
+        val item = list.firstOrNull { it.id == id } ?: return list
+        if (item.categoryId == categoryId) return list
+        val rest = list.filterNot { it.id == id }
+        val moved = item.copy(categoryId = categoryId)
+        return if (item.purchased) list.map { if (it.id == id) moved else it } else toBuy(rest) + moved + purchased(rest)
     }
 
     /**

@@ -1,7 +1,9 @@
 package com.gauthierhien.shoppinglist.store
 
 import com.gauthierhien.shoppinglist.logic.AddOutcome
+import com.gauthierhien.shoppinglist.logic.Categories
 import com.gauthierhien.shoppinglist.logic.ShoppingList
+import com.gauthierhien.shoppinglist.model.Category
 import com.gauthierhien.shoppinglist.model.Item
 import com.gauthierhien.shoppinglist.model.ShoppingData
 import java.time.Instant
@@ -33,11 +35,55 @@ class Repository(
 
     fun find(id: String): Item? = _data.value.items.firstOrNull { it.id == id }
 
+    fun category(id: String?): Category? = Categories.find(_data.value, id)
+
+    /** [pickedCategoryId]: the category chosen on the add screen, null for automatic. */
     @Synchronized
-    fun add(text: String): AddOutcome {
-        val (next, outcome) = ShoppingList.add(_data.value.items, text, newId())
+    fun add(text: String, pickedCategoryId: String? = null): AddOutcome {
+        val data = _data.value
+        val categoryId = Categories.forNewItem(data, pickedCategoryId)
+        val (next, outcome) = ShoppingList.add(
+            data.items, text, newId(), categoryId,
+            picked = pickedCategoryId != null,
+            categoryName = { Categories.find(data, it)?.name },
+        )
         commitItems(next)
         return outcome
+    }
+
+    @Synchronized
+    fun setCategory(id: String, categoryId: String?) {
+        commitItems(ShoppingList.setCategory(_data.value.items, id, categoryId))
+    }
+
+    /** The new category, or the existing one with that name; null when [name] is blank. */
+    @Synchronized
+    fun createCategory(name: String): Category? {
+        val (next, category) = Categories.create(_data.value, name, newId()) ?: return null
+        commit(next)
+        return category
+    }
+
+    /** False when [name] is blank or taken by another category (the old name is kept). */
+    @Synchronized
+    fun renameCategory(id: String, name: String): Boolean {
+        commit(Categories.rename(_data.value, id, name) ?: return false)
+        return true
+    }
+
+    @Synchronized
+    fun deleteCategory(id: String) {
+        commit(Categories.delete(_data.value, id))
+    }
+
+    @Synchronized
+    fun moveCategory(id: String, delta: Int) {
+        commit(Categories.move(_data.value, id, delta))
+    }
+
+    @Synchronized
+    fun setDefaultCategory(id: String?) {
+        commit(Categories.setDefault(_data.value, id))
     }
 
     @Synchronized
@@ -71,8 +117,9 @@ class Repository(
 
     private fun now(): String = clock().toString()
 
-    private fun commitItems(items: List<Item>) {
-        val next = _data.value.copy(items = items)
+    private fun commitItems(items: List<Item>) = commit(_data.value.copy(items = items))
+
+    private fun commit(next: ShoppingData) {
         if (next != _data.value) {
             io.write(FILE, json.encodeToString(ShoppingData.serializer(), next))
             _data.value = next
@@ -87,7 +134,7 @@ class Repository(
             val items = data.items
                 .mapNotNull { i -> ShoppingList.clean(i.name)?.let { i.copy(name = it) } }
                 .distinctBy { it.id }
-            data.copy(items = ShoppingList.normalize(items))
+            Categories.repair(data.copy(items = ShoppingList.normalize(items)))
         }.getOrElse {
             // Keep the bytes for a human to look at, and start afresh.
             io.write("$FILE.bad", text)
