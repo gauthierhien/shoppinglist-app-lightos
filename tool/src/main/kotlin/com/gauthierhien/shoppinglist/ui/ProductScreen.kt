@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import com.gauthierhien.shoppinglist.ShoppingListApp
 import com.gauthierhien.shoppinglist.logic.Categories
+import com.gauthierhien.shoppinglist.logic.Favorites
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
@@ -19,7 +20,7 @@ class ProductViewModel(val app: ShoppingListApp) : LightViewModel<Unit>()
 
 /**
  * One product of the list (spec 4.3): rename it, change its category (with "New Category" on
- * the fly), check or uncheck it, delete it. Changes apply at once. Favorite ON / OFF comes in S3.
+ * the fly), make it a favorite (ON / OFF), check or uncheck it, delete it. Changes apply at once.
  */
 class ProductScreen(sealedActivity: SealedLightActivity, private val id: String) :
     LightScreen<Unit, ProductViewModel>(sealedActivity) {
@@ -41,6 +42,12 @@ class ProductScreen(sealedActivity: SealedLightActivity, private val id: String)
             ScrollColumn(Modifier.weight(1f).swipeBack { goBack() }) {
                 ValueField("Name", item.name, onClick = ::rename)
                 ValueField("Category", repo.category(item.categoryId)?.name ?: Categories.OTHER, onClick = ::pickCategory)
+                // Gauthier's idea, kept after the spike: a plain field, tap to switch.
+                ValueField(
+                    "Favorite",
+                    if (Favorites.isFavorite(repo.data.value, item)) "ON" else "OFF",
+                    onClick = { repo.toggleFavorite(id) },
+                )
             }
             LightBottomBar(
                 items = listOf(

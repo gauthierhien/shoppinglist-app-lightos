@@ -2,8 +2,10 @@ package com.gauthierhien.shoppinglist.store
 
 import com.gauthierhien.shoppinglist.logic.AddOutcome
 import com.gauthierhien.shoppinglist.logic.Categories
+import com.gauthierhien.shoppinglist.logic.Favorites
 import com.gauthierhien.shoppinglist.logic.ShoppingList
 import com.gauthierhien.shoppinglist.model.Category
+import com.gauthierhien.shoppinglist.model.Favorite
 import com.gauthierhien.shoppinglist.model.Item
 import com.gauthierhien.shoppinglist.model.ShoppingData
 import java.time.Instant
@@ -37,18 +39,52 @@ class Repository(
 
     fun category(id: String?): Category? = Categories.find(_data.value, id)
 
-    /** [pickedCategoryId]: the category chosen on the add screen, null for automatic. */
+    /**
+     * [pickedCategoryId]: the category chosen on the add screen, null for automatic. A name that
+     * matches a favorite takes the favorite's spelling and category, and marks it as used.
+     */
     @Synchronized
     fun add(text: String, pickedCategoryId: String? = null): AddOutcome {
         val data = _data.value
-        val categoryId = Categories.forNewItem(data, pickedCategoryId)
-        val (next, outcome) = ShoppingList.add(
-            data.items, text, newId(), categoryId,
+        val favorite = Favorites.byName(data, text)
+        val categoryId = Categories.forNewItem(data, pickedCategoryId, favorite?.categoryId)
+        val (items, outcome) = ShoppingList.add(
+            data.items, favorite?.name ?: text, newId(), categoryId,
             picked = pickedCategoryId != null,
             categoryName = { Categories.find(data, it)?.name },
         )
-        commitItems(next)
+        var next = data.copy(items = items)
+        if (favorite != null && (outcome is AddOutcome.Added || outcome is AddOutcome.Restored)) {
+            next = Favorites.markUsed(next, favorite.id, now())
+        }
+        commit(next)
         return outcome
+    }
+
+    fun favorite(id: String): Favorite? = Favorites.find(_data.value, id)
+
+    /** Favorite ON / OFF from the product screen. */
+    @Synchronized
+    fun toggleFavorite(itemId: String) {
+        val item = find(itemId) ?: return
+        commit(Favorites.toggle(_data.value, item, newId()))
+    }
+
+    /** False when [name] is blank or taken by another favorite (the old name is kept). */
+    @Synchronized
+    fun renameFavorite(id: String, name: String): Boolean {
+        commit(Favorites.rename(_data.value, id, name) ?: return false)
+        return true
+    }
+
+    @Synchronized
+    fun setFavoriteCategory(id: String, categoryId: String?) {
+        commit(Favorites.setCategory(_data.value, id, categoryId))
+    }
+
+    @Synchronized
+    fun deleteFavorite(id: String) {
+        commit(Favorites.delete(_data.value, id))
     }
 
     @Synchronized
@@ -134,7 +170,7 @@ class Repository(
             val items = data.items
                 .mapNotNull { i -> ShoppingList.clean(i.name)?.let { i.copy(name = it) } }
                 .distinctBy { it.id }
-            Categories.repair(data.copy(items = ShoppingList.normalize(items)))
+            Favorites.repair(Categories.repair(data.copy(items = ShoppingList.normalize(items))))
         }.getOrElse {
             // Keep the bytes for a human to look at, and start afresh.
             io.write("$FILE.bad", text)

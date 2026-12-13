@@ -71,11 +71,11 @@ object Categories {
         data.copy(defaultCategoryId = id?.takeIf { find(data, it) != null })
 
     /**
-     * Category for a new product: the one picked on the add screen, else the default one, else
-     * none. (S3 slots the matching favorite's category in between.)
+     * Category for a new product: the one picked on the add screen, else the matching favorite's,
+     * else the default one, else none.
      */
-    fun forNewItem(data: ShoppingData, pickedId: String?): String? =
-        find(data, pickedId)?.id ?: find(data, data.defaultCategoryId)?.id
+    fun forNewItem(data: ShoppingData, pickedId: String?, favoriteCategoryId: String? = null): String? =
+        find(data, pickedId)?.id ?: find(data, favoriteCategoryId)?.id ?: find(data, data.defaultCategoryId)?.id
 
     /** A hand-edited file may point at categories that no longer exist: those become none. */
     fun repair(data: ShoppingData): ShoppingData {

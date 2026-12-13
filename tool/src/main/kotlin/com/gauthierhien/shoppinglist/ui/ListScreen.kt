@@ -84,8 +84,8 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
                         // Point 10: one tap, no confirmation, like the iOS draft.
                         LightBarButton.Text(text = "CLEAR", contentDescription = "Clear purchased", onClick = { repo.clearPurchased() })
                     },
-                    LightBarButton.LightIcon(icon = LightIcons.SETTINGS, contentDescription = "Categories", onClick = {
-                        navigateTo({ CategoriesScreen(it) })
+                    LightBarButton.LightIcon(icon = LightIcons.SETTINGS, contentDescription = "Settings", onClick = {
+                        navigateTo({ SettingsScreen(it) })
                     }),
                     LightBarButton.LightIcon(icon = LightIcons.ADD, contentDescription = "Add", onClick = {
                         navigateTo({ AddScreen(it) })

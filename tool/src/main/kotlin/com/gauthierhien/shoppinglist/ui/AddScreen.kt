@@ -1,6 +1,7 @@
 package com.gauthierhien.shoppinglist.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gauthierhien.shoppinglist.ShoppingListApp
 import com.gauthierhien.shoppinglist.logic.Categories
+import com.gauthierhien.shoppinglist.logic.Favorites
+import com.gauthierhien.shoppinglist.model.Favorite
 import com.thelightphone.lp3Keyboard.ui.LayoutOptions
 import com.thelightphone.lp3Keyboard.ui.viewmodel.EnQwertyLp3KeyboardViewModel
 import com.thelightphone.lp3Keyboard.ui.viewmodel.Lp3KeyboardViewModel
@@ -62,7 +65,7 @@ class AddViewModel(val app: ShoppingListApp) : LightViewModel<Unit>() {
  * keyboard app, which only returns the text once the user submits. The tool never sees the
  * keystrokes, so nothing can be suggested while typing. The SDK's embedded keyboard
  * ([LightEmbeddedLp3Keyboard]) writes into a [TextFieldState] the tool owns, which is what makes
- * suggestions possible (S3, variant A of the spike: favorites listed under the field).
+ * suggestions possible (variant A of the spike: favorites listed under the field).
  *
  * Return (or ADD) adds what is typed and keeps the keyboard up for the next product.
  */
@@ -106,6 +109,11 @@ class AddScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AddView
                 note?.let {
                     LightText(text = it, variant = LightTextVariant.Detail, modifier = Modifier.padding(top = 0.4f.gridUnitsAsDp()))
                 }
+                // Variant A of the spike: matching favorites under the field, updated on every key,
+                // then the matching products already to buy, greyed, so nobody types them twice.
+                val suggestions = Favorites.suggestions(data, query)
+                suggestions.forEach { SuggestionRow(it, Categories.find(data, it.categoryId)?.name) }
+                Favorites.onTheList(data, query, Favorites.MAX_SUGGESTIONS - suggestions.size).forEach { OnListRow(it.name) }
             }
 
             LightEmbeddedLp3Keyboard(
@@ -138,9 +146,37 @@ class AddScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AddView
         }
     }
 
+    /** One favorite: tap adds it at once, with its own category unless one was picked. */
+    @Composable
+    private fun SuggestionRow(favorite: Favorite, category: String?) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .lightClickable(onClickLabel = "Add ${favorite.name}") { submit(favorite.name) }
+                .padding(vertical = ROW_PADDING.gridUnitsAsDp()),
+            horizontalArrangement = Arrangement.spacedBy(0.6f.gridUnitsAsDp()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LightText(text = favorite.name, variant = LightTextVariant.Copy, maxLines = 1, modifier = Modifier.weight(1f))
+            category?.let { LightText(text = it, variant = LightTextVariant.Detail, lighten = true, maxLines = 1) }
+        }
+    }
+
+    @Composable
+    private fun OnListRow(name: String) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = ROW_PADDING.gridUnitsAsDp()),
+            horizontalArrangement = Arrangement.spacedBy(0.6f.gridUnitsAsDp()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LightText(text = name, variant = LightTextVariant.Copy, lighten = true, maxLines = 1, modifier = Modifier.weight(1f))
+            LightText(text = "on the list", variant = LightTextVariant.Detail, lighten = true)
+        }
+    }
+
     /** Adds what is typed, clears the field and keeps the keyboard up for the next product. */
-    private fun submit() {
-        val outcome = viewModel.app.repo.add(viewModel.field.text.toString(), viewModel.pickedCategoryId.value)
+    private fun submit(text: String = viewModel.field.text.toString()) {
+        val outcome = viewModel.app.repo.add(text, viewModel.pickedCategoryId.value)
         val message = outcome.message ?: return
         viewModel.note.value = message
         viewModel.field.clearText()
@@ -153,6 +189,8 @@ class AddScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AddView
         }
     }
 }
+
+private const val ROW_PADDING = 0.45f
 
 /**
  * The embedded LP3 keyboard bound to [field], set up as the SDK's own embedded editor does
