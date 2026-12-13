@@ -53,12 +53,13 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
 
             ScrollColumn(Modifier.weight(1f)) {
                 if (toBuy.isEmpty()) {
+                    // The iOS draft's empty state, kept as is (point 13).
                     LightText(
                         text = "Nothing to buy.",
                         variant = LightTextVariant.Copy,
-                        lighten = true,
                         modifier = Modifier.padding(top = 1f.gridUnitsAsDp()),
                     )
+                    LightText(text = "You are fulfilled.", variant = LightTextVariant.Copy, lighten = true)
                 }
                 toBuy.forEach { ItemRow(it) }
                 if (purchased.isNotEmpty()) {
