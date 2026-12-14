@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.gauthierhien.shoppinglist.ShoppingListApp
+import com.gauthierhien.shoppinglist.logic.Categories
 import com.gauthierhien.shoppinglist.logic.ShoppingList
 import com.gauthierhien.shoppinglist.model.Item
 import com.thelightphone.sdk.InitialScreen
@@ -34,7 +35,10 @@ import com.thelightphone.sdk.ui.lightClickable
 
 class ListViewModel(val app: ShoppingListApp) : LightViewModel<Unit>()
 
-/** The shopping list: products to buy, then purchased ones checked and struck through (spec 4.1). */
+/**
+ * The shopping list (spec 4.1): products to buy, grouped by category once one exists (the rest
+ * under "Other"), then purchased ones checked and struck through.
+ */
 @InitialScreen
 class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListViewModel>(sealedActivity) {
     override val viewModelClass = ListViewModel::class.java
@@ -61,7 +65,10 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
                     )
                     LightText(text = "You are fulfilled.", variant = LightTextVariant.Copy, lighten = true)
                 }
-                toBuy.forEach { ItemRow(it) }
+                Categories.sections(data).forEach { section ->
+                    section.title?.let { SectionHeader(it) }
+                    section.items.forEach { ItemRow(it) }
+                }
                 if (purchased.isNotEmpty()) {
                     SectionHeader("Purchased")
                     purchased.forEach { ItemRow(it) }
@@ -71,8 +78,10 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
 
             LightBottomBar(
                 items = listOf(
-                    // Gauthier's layout: CLEAR in the middle, + on the right.
-                    null,
+                    // Gauthier's layout: gear on the left, CLEAR in the middle, + on the right.
+                    LightBarButton.LightIcon(icon = LightIcons.SETTINGS, contentDescription = "Categories", onClick = {
+                        navigateTo({ CategoriesScreen(it) })
+                    }),
                     if (purchased.isEmpty()) {
                         null
                     } else {

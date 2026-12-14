@@ -93,3 +93,32 @@ class RepositoryTest {
         assertEquals(listOf("Coffee"), repo.data.value.items.map { it.name })
     }
 }
+
+class RepositoryCategoriesTest {
+    private fun repo(io: FileIo): Repository {
+        var n = 0
+        return Repository(io, clock = { Instant.parse("2026-12-13T10:00:00Z") }, newId = { "id${++n}" })
+    }
+
+    @Test
+    fun categoriesSurviveTheFileAndDrivePlacement() {
+        val io = MapIo()
+        val repo = repo(io)
+        val dairy = repo.createCategory("Dairy")!!
+        repo.setDefaultCategory(dairy.id)
+        assertEquals(AddOutcome.Added("Milk", "Dairy"), repo.add("Milk"))
+        val produce = repo.createCategory("Produce")!!
+        assertEquals(AddOutcome.Added("Pears", "Produce"), repo.add("Pears", produce.id))
+        repo.moveCategory(produce.id, -1)
+
+        val reopened = repo(io).data.value
+        assertEquals(listOf("Produce", "Dairy"), reopened.categories.map { it.name })
+        assertEquals(dairy.id, reopened.defaultCategoryId)
+        assertEquals(listOf(dairy.id, produce.id), reopened.items.map { it.categoryId })
+
+        repo.deleteCategory(dairy.id)
+        assertNull(repo.data.value.defaultCategoryId)
+        assertNull(repo.find(reopened.items[0].id)!!.categoryId)
+        assertFalse(repo.renameCategory(produce.id, " "))
+    }
+}
