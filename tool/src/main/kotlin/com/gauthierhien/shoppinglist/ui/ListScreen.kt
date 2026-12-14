@@ -71,13 +71,14 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
 
             LightBottomBar(
                 items = listOf(
+                    // Gauthier's layout: CLEAR in the middle, + on the right.
+                    null,
                     if (purchased.isEmpty()) {
                         null
                     } else {
                         // Point 10: one tap, no confirmation, like the iOS draft.
                         LightBarButton.Text(text = "CLEAR", contentDescription = "Clear purchased", onClick = { repo.clearPurchased() })
                     },
-                    null,
                     LightBarButton.LightIcon(icon = LightIcons.ADD, contentDescription = "Add", onClick = {
                         navigateTo({ AddScreen(it) })
                     }),
