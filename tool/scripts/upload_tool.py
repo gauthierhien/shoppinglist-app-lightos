@@ -9,7 +9,7 @@ Usage: python3 tool/scripts/upload_tool.py http://lightphone-4422.local:54448 de
 """
 import hashlib, hmac, re, sys, time, urllib.request
 
-PKG = "com.gauthierhien.todo"
+PKG = "com.gauthierhien.shoppinglist"
 APK = "tool/build/outputs/apk/debug/tool-debug.apk"
 
 
