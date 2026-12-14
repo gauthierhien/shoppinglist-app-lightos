@@ -79,8 +79,8 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
             LightBottomBar(
                 items = listOf(
                     // Gauthier's layout: gear on the left, CLEAR in the middle, + on the right.
-                    LightBarButton.LightIcon(icon = LightIcons.SETTINGS, contentDescription = "Categories", onClick = {
-                        navigateTo({ CategoriesScreen(it) })
+                    LightBarButton.LightIcon(icon = LightIcons.SETTINGS, contentDescription = "Settings", onClick = {
+                        navigateTo({ SettingsScreen(it) })
                     }),
                     if (purchased.isEmpty()) {
                         null
