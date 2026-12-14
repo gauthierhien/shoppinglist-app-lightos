@@ -1,3 +1,26 @@
+# Shopping List for the Light Phone III
+
+A shopping list: what is left to buy at the top, what you already picked up checked off below.
+
+Shopping List is a community tool for LightOS, built with the [Light SDK](https://github.com/lightphone/light-sdk). The tool lives in [`tool/`](tool); the rest of this repository is the SDK it is built against.
+
+- **One list.** Products to buy at the top. Tap one to check it off: it moves down, struck through. CLEAR removes everything you bought in one tap.
+- **Categories, if you want them.** Group the list by aisle or by shop. Create, rename, reorder or delete them in Settings, set a default one, or pick one when you add a product. Without categories, the list stays a single list.
+- **Favorites.** Mark the products you buy often as favorites, from a product's screen. They are suggested as you type, with their category, and one tap adds them.
+- **Nothing more.** No account, no sync, no reminders.
+
+## Privacy
+
+Your list, categories and favorites are stored only on your phone, in the tool's folder (visible in the Light Tool Manager, so they are part of its backups). There is no account, no analytics and no tracking.
+
+`tool/lighttool.toml` declares no permission and the tool's code has no network access. (The final APK still lists Android's `INTERNET` permission because libraries of the Light SDK itself declare it; Shopping List never uses it.)
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+---
+
 # light-sdk
 or: a tool for building Tools
 
