@@ -75,7 +75,7 @@ Composants natifs du SDK en priorité (`LightTopBar`, `LightBottomBar`, `LightTe
 - Vue dédiée, pas de feuille : titre « Add Product », champ en haut, clavier ouvert d'emblée.
 - Retour (touche Entrée) ou `ADD` ajoute le produit, vide le champ et garde le clavier pour le suivant. Une ligne de message confirme (« Added Milk to Dairy »). `DONE` revient à la liste.
 - « Category: … » sous le champ ouvre le sélecteur de catégorie (« Automatic » par défaut : règle de la section 3).
-- Clavier : `editText` confie la saisie à l'app clavier LightOS, qui ne rend le texte qu'à la validation ; le tool ne voit pas la frappe. L'auto-complétion impose donc le clavier LP3 embarqué du SDK (`LightEmbeddedLp3Keyboard`). Rendu et haptique à vérifier sur le LP3 (S4).
+- Clavier : `editText` confie la saisie à l'app clavier LightOS, qui ne rend le texte qu'à la validation ; le tool ne voit pas la frappe. L'auto-complétion impose donc le clavier LP3 embarqué du SDK (`LightEmbeddedLp3Keyboard`). Rendu et haptique à vérifier sur le LP3 (S4). Décision de Gauthier le 14 décembre 2026, après essai sur le LP3 : on garde le clavier embarqué et la disposition actuelle (`DONE` à gauche, `ADD` à droite). Le clavier système, avec Back en haut à gauche et `ADD` en haut à droite, est écarté parce qu'il ne transmet pas le texte au fil de la frappe.
 
 ### 4.3 Fiche produit et catégories
 
