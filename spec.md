@@ -67,7 +67,7 @@ Composants natifs du SDK en priorité (`LightTopBar`, `LightBottomBar`, `LightTe
 - `LightTopBar` : titre « Shopping List ».
 - Ligne : à gauche `SELECT_OFF` (à acheter) ou `SELECT_ON` (acheté), toucher l'icône coche ou décoche. À droite le nom ; un acheté est en `strikethrough = true, lighten = true`. Toucher le nom ouvre la fiche produit.
 - En-têtes de section en petites capitales grisées (nom de catégorie, « OTHER », « PURCHASED »).
-- `LightBottomBar` : `CLEAR` (seulement s'il y a des achetés), un accès aux réglages (catégories et favoris), `+` (icône `ADD`).
+- `LightBottomBar`, disposition choisie par Gauthier : à gauche l'engrenage (icône `SETTINGS`, réglages : catégories et favoris), au centre `CLEAR` (seulement s'il y a des achetés), à droite `+` (icône `ADD`).
 - Vide : « Nothing to buy. » puis « You are fulfilled. » en gris sur la ligne suivante, repris du draft iOS (point 13).
 
 ### 4.2 Ajout
