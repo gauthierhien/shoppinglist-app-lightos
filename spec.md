@@ -146,3 +146,13 @@ Dossier `relay/` : Worker Cloudflare en TypeScript, un Durable Object SQLite par
 - Limites : blob de 64 Kio, 60 requêtes par minute et 2 000 par jour et par liste, liste supprimée après 180 jours sans écriture.
 - Détail de l'API, tests et déploiement : `relay/README.md`.
 
+
+### 6.3 Appairage et chiffrement (S8, GAU-634)
+
+- Un code de partage contient l'identifiant de la liste (16 octets aléatoires) et une clé AES-256 (32 octets aléatoires), sous la forme `shoppinglist://v1?id=…&k=…` en base64url. Il est affiché en QR (zxing core) et lu avec `LightQrCodeScanner`. Pas de compte, pas d'e-mail, pas de numéro.
+- Le jeton envoyé au relais est un HMAC-SHA256 de la clé : le relais ne voit jamais la clé.
+- La liste partagée est sérialisée en JSON compact sans la catégorie par défaut (propre à chaque téléphone), compressée en gzip, puis chiffrée en AES-256-GCM (nonce aléatoire de 12 octets, identifiant de liste en données associées). Format : octet de version 1, nonce, texte chiffré avec son tag de 128 bits.
+- Settings affiche « Sharing: Off » par défaut. L'écran Sharing propose Show Code (crée la liste sur le relais au premier affichage) et Scan Code. Le téléphone qui scanne fusionne sa liste avec la liste partagée : rien n'est perdu de part et d'autre.
+- Partage actif : l'écran Sharing montre l'état (« Up to date, 10:17 PM », « Offline, changes kept », « Unavailable right now », « Not found on the relay »), Show Code pour un nouvel appairage et Stop Sharing. Arrêter le partage oublie le code sur ce téléphone seulement et garde la liste locale.
+- Un code illisible, d'une autre app ou dont la liste n'existe plus sur le relais est refusé avec un message, sans toucher à la liste locale. Le QR porte un avertissement : quiconque le scanne peut voir et modifier la liste.
+- Permissions ajoutées : `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`. Aucune requête réseau tant que le partage est désactivé.

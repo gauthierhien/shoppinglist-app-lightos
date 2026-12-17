@@ -30,7 +30,7 @@ import com.thelightphone.sdk.ui.lightClickable
 class FavoritesScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppViewModel<Unit>>(sealedActivity) {
     @Suppress("UNCHECKED_CAST")
     override val viewModelClass = AppViewModel::class.java as Class<AppViewModel<Unit>>
-    override fun createViewModel() = AppViewModel<Unit>(ShoppingListApp.get(lightContext.fileShare))
+    override fun createViewModel() = AppViewModel<Unit>(ShoppingListApp.get(lightContext))
 
     @Composable
     override fun Content() {
