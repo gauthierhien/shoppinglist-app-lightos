@@ -2,6 +2,52 @@
 
 Synthèse au 2026-12-14 : dépôt `light-sdk` 0.4.4 (README « Submitting Your Tool », `TOOL_GUIDELINES.md`, `docs/repo`, `docs/tool_metadata`), et retour d'expérience de Countdowns (publié), Subscriptions, Baby Log et To-do sur ce Mac.
 
+## Mise à jour v1.1.0 : partage à deux (GAU-636)
+
+Préparée le 2026-12-17. La v1.0.0 a été soumise depuis le tag `v1.0.0`. La v1.1.0 ajoute le partage de la liste entre deux Light Phone (spec section 6).
+
+### Ce qui change pour la revue Light
+
+- **Réseau** : le tool fait désormais des requêtes, seulement quand l'utilisateur a activé le partage (désactivé par défaut). Elles vont vers un relais Cloudflare Worker dont le code est dans `relay/` du même dépôt public.
+- **Vie privée** : liste chiffrée de bout en bout sur le téléphone (AES-256-GCM, `javax.crypto`), le relais ne stocke qu'un blob chiffré, un numéro de révision et le hash d'un jeton. Pas de compte, pas d'analytics, logs Workers désactivés, liste effacée du relais après 180 jours sans écriture. Expliqué dans le README (section Privacy).
+- **Permissions** déclarées dans `lighttool.toml` : `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA` (scan du code de partage avec `LightQrCodeScanner`).
+- **Dépendances** : `com.google.zxing:core` (liste autorisée du SDK) pour dessiner le QR ; ktor/OkHttp et DataStore viennent du SDK.
+- **Tâche de fond** : une seule tâche `LightWork` (`share-sync`), lancée uniquement quand un envoi a échoué, jamais périodique.
+- **SDK** : 0.4.7 (`upstream` vérifié le 2026-12-17).
+- `versionName = "1.1.0"`, `versionCode = 2`, `serverPackage = "com.lightos"`.
+
+### Description mise à jour (moins de 1000 caractères)
+
+```
+A shopping list. What is left to buy stays at the top; tap a product to check it off and it moves down, struck through. CLEAR removes everything you bought in one tap.
+
+Group the list by aisle or by shop with categories, if you want them. Mark the products you buy often as favorites: they are suggested as you type, and one tap adds them.
+
+Share the list with one other Light Phone, if you want: show a code on one phone, scan it with the other, and both keep the same list, categories and favorites. The list is encrypted on the phone before it leaves; the relay it goes through can't read it. No account.
+
+Sharing is off by default. Without it, everything stays on your phone and the tool makes no network request. No tracking.
+```
+
+**Changelog de la build** : « Share the list with one other Light Phone. End-to-end encrypted, no account, off by default. »
+
+**Images** : garder les trois captures de la v1.0.0 ; en remplacer une par l'écran Sharing ou le code de partage si Light accepte la mise à jour des images (captures dans `captures/submit/`, à faire sur le LP3 en S10).
+
+### Checklist v1.1.0
+
+- [x] SDK à jour avec `upstream` (0.4.7)
+- [x] `lighttool.toml` : `versionName = "1.1.0"`, `versionCode = 2`, `serverPackage = "com.lightos"`
+- [x] README : partage, chiffrement, Cloudflare, confidentialité
+- [ ] Relais déployé sur le compte Cloudflare de Gauthier, `RELAY_URL` réel dans `share/Relay.kt` (S7)
+- [ ] Test sur le LP3 et l'émulateur : appairage par QR, synchro, hors ligne, édition simultanée, arrêt du partage
+- [ ] Captures du partage
+- [ ] PR #6 à #10 fusionnées (accord Gauthier)
+- [ ] Tag `v1.1.0` poussé (accord Gauthier)
+- [ ] Build soumise sur le dashboard, ref `v1.1.0` (Gauthier)
+
+---
+
+## v1.0.0
+
 ## Conditions d'acceptation (TOOL_GUIDELINES.md)
 
 - **Intentionnalité** : objectif clair, usage volontaire. Shopping List : une liste finie, pas de notification, pas de rappel.
