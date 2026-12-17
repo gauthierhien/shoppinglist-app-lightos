@@ -19,7 +19,7 @@ Dans la v1 :
 - Favoris : un produit de la liste peut être marqué favori (avec sa catégorie). Les favoris sont proposés en auto-complétion pendant la saisie. Gérer les favoris (renommer, catégorie, supprimer).
 - Stockage local, sauvegardé et restauré par le Tool Manager.
 
-Hors v1 (réponses de Gauthier aux points 14, 19 et 20 du draft iOS) : réordonner les produits à la main, effacement automatique des achetés, synchronisation, ajout de favoris en lot, quantités et unités, listes multiples, notifications, réseau. Aucune permission Android.
+Hors v1 (réponses de Gauthier aux points 14, 19 et 20 du draft iOS) : réordonner les produits à la main, effacement automatique des achetés, synchronisation (arrive en v1.1, section 6), ajout de favoris en lot, quantités et unités, listes multiples, notifications, réseau. Aucune permission Android.
 
 Backlog (nice to have) : partage de la liste en texte (GAU-608), partage par QR code entre deux Light Phone (GAU-609).
 
@@ -110,3 +110,30 @@ Composants natifs du SDK en priorité (`LightTopBar`, `LightBottomBar`, `LightTe
 - Un `list.json` illisible est renommé `.bad` et le tool démarre vide.
 - Le tool fonctionne en mode avion et ne demande aucune permission.
 - Aucun tiret cadratin dans l'interface, la doc ou le code.
+
+## 6. Partage à deux (v1.1, stories GAU-632 à GAU-636)
+
+Décision de Gauthier du 17 décembre 2026 : deux Light Phone partagent la même liste par un relais gratuit sur Cloudflare (Worker et Durable Object SQLite, plan Workers Free sans carte bancaire), la liste est chiffrée de bout en bout (AES-256-GCM), l'appairage se fait par QR code, sans compte. Le partage est désactivé par défaut ; sans appairage, le tool ne fait aucune requête réseau et la liste locale marche toujours.
+
+### 6.1 Données synchronisables (S6, GAU-632)
+
+Le fichier passe en `version: 2`. Une liste v1 (Shopping List 1.0.0) est migrée au chargement sans perte, dans le même ordre, et réécrite en v2 à la première modification. Une app 1.0.0 relit un fichier v2 (champs inconnus ignorés).
+
+- Horloges en millisecondes depuis 1970, issues d'une horloge hybride : chaque modification prend `max(maintenant, plus grande horloge vue + 1)`, si bien qu'une modification faite après avoir reçu celle de l'autre téléphone gagne même si les deux horloges sont décalées. `clock` garde la plus grande valeur vue.
+- Produit : `nameAt`, `categoryAt`, `stateAt` (coché ou non) et `listedAt` (moment où il est passé en fin des produits à acheter, ce qui donne leur ordre). Les achetés sont rangés par `stateAt` décroissant. Son `updatedAt` est la plus grande de ces valeurs.
+- Catégorie et favori : `updatedAt` (nom, et catégorie pour un favori). `lastUsedAt` d'un favori prend la plus récente des deux valeurs.
+- Ordre des catégories : `categoriesOrderAt`, daté quand une catégorie est déplacée (pas à la création).
+- Suppressions : `deleted`, liste de `{id, deletedAt}` commune aux produits, catégories et favoris (identifiants UUID), purgée après 30 jours.
+- `defaultCategoryId` reste propre à chaque téléphone et n'est jamais partagé.
+
+Les objets de logique ne savent rien de la synchro : le dépôt date la différence entre l'état avant et après chaque modification locale (`Sync.stamp`).
+
+Fusion (`Sync.merge`, fonction pure, même résultat quel que soit le côté) :
+
+- Produits : le dernier écrit gagne champ par champ (nom, catégorie, coché, position). Un nom renommé sur un téléphone et coché sur l'autre garde les deux changements.
+- Catégories et favoris : le dernier écrit gagne élément par élément. L'ordre des catégories est celui du téléphone qui en a déplacé une en dernier, suivi des catégories qu'il ne connaît pas encore.
+- Suppression : elle l'emporte sur les modifications antérieures et perd face aux modifications postérieures (le produit revient, modifié).
+- Doublons créés en même temps sur les deux téléphones : un seul produit à acheter par nom (celui listé en premier), une seule catégorie par nom (les références de l'autre la suivent), un seul favori par nom.
+- Un produit ou un favori rangé dans une catégorie supprimée sur l'autre téléphone passe dans « Other ».
+- Une restauration par le Tool Manager pendant un partage est fusionnée comme une modification ancienne : l'état partagé l'emporte sur ce qui a changé depuis.
+

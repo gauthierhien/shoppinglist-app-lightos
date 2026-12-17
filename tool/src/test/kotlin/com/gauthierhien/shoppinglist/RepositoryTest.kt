@@ -36,7 +36,7 @@ class RepositoryTest {
         repo.add("Bread")
         repo.toggle("id1")
         val text = io.files.getValue(Repository.FILE)
-        assertTrue(text.contains("\"version\": 1"))
+        assertTrue(text.contains("\"version\": 2"))
 
         val reopened = repo(io).data.value
         assertEquals(listOf("Bread", "Milk"), reopened.items.map { it.name })

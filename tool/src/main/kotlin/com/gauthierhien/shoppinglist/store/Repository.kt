@@ -4,6 +4,7 @@ import com.gauthierhien.shoppinglist.logic.AddOutcome
 import com.gauthierhien.shoppinglist.logic.Categories
 import com.gauthierhien.shoppinglist.logic.Favorites
 import com.gauthierhien.shoppinglist.logic.ShoppingList
+import com.gauthierhien.shoppinglist.logic.Sync
 import com.gauthierhien.shoppinglist.model.Category
 import com.gauthierhien.shoppinglist.model.Favorite
 import com.gauthierhien.shoppinglist.model.Item
@@ -145,6 +146,17 @@ class Repository(
         commitItems(ShoppingList.clearPurchased(_data.value.items))
     }
 
+    /**
+     * Folds the other phone's state into this one (S6 merge), without dating anything: the
+     * merged state is what both phones converge to. Returns the merged state.
+     */
+    @Synchronized
+    fun mergeRemote(remote: ShoppingData): ShoppingData {
+        val merged = Sync.purge(Sync.merge(_data.value, remote), clock().toEpochMilli())
+        if (merged != _data.value) save(merged)
+        return merged
+    }
+
     /** Rereads the file, e.g. after the Tool Manager restored a backup. */
     @Synchronized
     fun reload() {
@@ -155,11 +167,15 @@ class Repository(
 
     private fun commitItems(items: List<Item>) = commit(_data.value.copy(items = items))
 
+    /** A local edit: dated for the other phone (S6), then saved. */
     private fun commit(next: ShoppingData) {
-        if (next != _data.value) {
-            io.write(FILE, json.encodeToString(ShoppingData.serializer(), next))
-            _data.value = next
-        }
+        val prev = _data.value
+        if (next != prev) save(Sync.stamp(prev, next, clock().toEpochMilli()))
+    }
+
+    private fun save(next: ShoppingData) {
+        io.write(FILE, json.encodeToString(ShoppingData.serializer(), next))
+        _data.value = next
     }
 
     private fun load(): ShoppingData {
@@ -170,7 +186,9 @@ class Repository(
             val items = data.items
                 .mapNotNull { i -> ShoppingList.clean(i.name)?.let { i.copy(name = it) } }
                 .distinctBy { it.id }
-            Favorites.repair(Categories.repair(data.copy(items = ShoppingList.normalize(items))))
+            val repaired = Favorites.repair(Categories.repair(data.copy(items = ShoppingList.normalize(items))))
+            // A v1 file (Shopping List 1.0.0) gets its sync clocks; old tombstones go.
+            Sync.purge(Sync.migrate(repaired), clock().toEpochMilli())
         }.getOrElse {
             // Keep the bytes for a human to look at, and start afresh.
             io.write("$FILE.bad", text)
