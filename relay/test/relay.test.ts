@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { EXPIRY_DAYS, MAX_BLOB_BYTES, PER_MINUTE } from "../src/index";
+import { EXPIRY_DAYS, MAX_BLOB_BYTES, PER_MINUTE } from "../src/limits";
 
 const TOKEN = "t".repeat(43);
 const OTHER = "o".repeat(43);

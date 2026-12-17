@@ -16,11 +16,7 @@
  * the list. blob is base64 (standard alphabet), at most 64 KiB once decoded.
  */
 import { DurableObject } from "cloudflare:workers";
-
-export const MAX_BLOB_BYTES = 64 * 1024;
-export const EXPIRY_DAYS = 180;
-export const PER_MINUTE = 60;
-export const PER_DAY = 2000;
+import { EXPIRY_DAYS, MAX_BLOB_BYTES, PER_DAY, PER_MINUTE } from "./limits";
 
 const DAY_MS = 86_400_000;
 const LIST_PATH = /^\/v1\/lists\/([A-Za-z0-9_-]{22,64})$/;
