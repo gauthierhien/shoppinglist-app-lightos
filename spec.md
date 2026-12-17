@@ -137,3 +137,12 @@ Fusion (`Sync.merge`, fonction pure, même résultat quel que soit le côté) :
 - Un produit ou un favori rangé dans une catégorie supprimée sur l'autre téléphone passe dans « Other ».
 - Une restauration par le Tool Manager pendant un partage est fusionnée comme une modification ancienne : l'état partagé l'emporte sur ce qui a changé depuis.
 
+### 6.2 Relais (S7, GAU-633)
+
+Dossier `relay/` : Worker Cloudflare en TypeScript, un Durable Object SQLite par liste partagée, plan Workers Free. Le relais garde pour chaque liste un blob opaque (la liste chiffrée), un numéro de révision, le hash SHA-256 du jeton d'accès et la date de dernière écriture. Rien d'autre, et aucun log.
+
+- `GET /v1/lists/{listId}` renvoie `{rev, blob}`. `PUT` avec `If-Match: rev` (ou `If-None-Match: *` pour créer) renvoie la nouvelle `rev`, ou une 409 avec la liste actuelle quand la rev est obsolète : le téléphone fusionne et réessaie sans requête de plus. `DELETE` supprime la liste.
+- Jeton `Authorization: Bearer`, dérivé de la clé partagée par HMAC sur le téléphone ; le relais n'en garde que le hash, fixé à la création.
+- Limites : blob de 64 Kio, 60 requêtes par minute et 2 000 par jour et par liste, liste supprimée après 180 jours sans écriture.
+- Détail de l'API, tests et déploiement : `relay/README.md`.
+
