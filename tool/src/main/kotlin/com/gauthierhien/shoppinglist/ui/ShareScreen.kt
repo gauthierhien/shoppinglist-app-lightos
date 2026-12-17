@@ -42,7 +42,7 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
 
     override fun willShow() {
         // Opening the screen is a good moment to catch up with the other phone.
-        app.scope.launch { app.sharing.sync() }
+        app.scope.launch { app.sync.run(pull = true) }
     }
 
     @Composable
@@ -76,7 +76,7 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
 
     private fun describe(s: ShareStatus.On): String = when {
         s.syncing -> "Syncing"
-        s.problem == ShareStatus.Problem.Offline -> "Offline, changes kept"
+        s.problem == ShareStatus.Problem.Offline -> if (s.pending) "Offline, changes kept" else "Offline"
         s.problem == ShareStatus.Problem.Unavailable -> "Unavailable right now"
         s.problem == ShareStatus.Problem.Gone -> "Not found on the relay"
         s.lastSync != null -> "Up to date, ${time(s.lastSync)}"

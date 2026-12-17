@@ -35,6 +35,8 @@ sealed interface ShareStatus {
         val lastSync: Instant? = null,
         val problem: Problem? = null,
         val syncing: Boolean = false,
+        /** Local changes the relay hasn't got yet. */
+        val pending: Boolean = false,
     ) : ShareStatus
 
     enum class Problem {
@@ -63,7 +65,8 @@ class Sharing(
 
     /** Reads the stored state; call once at start. */
     suspend fun restore() {
-        if (store.load() != null && _status.value == ShareStatus.Off) _status.value = ShareStatus.On()
+        val state = store.load() ?: return
+        if (_status.value == ShareStatus.Off) _status.value = ShareStatus.On(pending = state.pending)
     }
 
     suspend fun link(): ShareLink? = store.load()?.link
@@ -115,6 +118,7 @@ class Sharing(
             _status.value = on {
                 it.copy(
                     syncing = false,
+                    pending = state.pending,
                     problem = when (e) {
                         is RelayException.Offline -> ShareStatus.Problem.Offline
                         is RelayException.Unavailable -> ShareStatus.Problem.Unavailable
@@ -129,6 +133,7 @@ class Sharing(
     suspend fun markPending() {
         val state = store.load() ?: return
         if (!state.pending) store.save(state.copy(pending = true))
+        if (_status.value is ShareStatus.On) _status.value = on { it.copy(pending = true) }
     }
 
     suspend fun isPending(): Boolean = store.load()?.pending == true
@@ -159,7 +164,7 @@ class Sharing(
         }
         // Still racing the other phone: keep the changes pending for the next sync.
         store.save(state.copy(rev = remote.rev, pending = true))
-        _status.value = on { it.copy(syncing = false) }
+        _status.value = on { it.copy(syncing = false, pending = true) }
     }
 
     /** The relay forgot the list (180 days without a write): this phone puts it back. */

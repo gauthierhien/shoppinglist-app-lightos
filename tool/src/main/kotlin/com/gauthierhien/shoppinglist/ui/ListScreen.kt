@@ -16,6 +16,7 @@ import com.gauthierhien.shoppinglist.ShoppingListApp
 import com.gauthierhien.shoppinglist.logic.Categories
 import com.gauthierhien.shoppinglist.logic.ShoppingList
 import com.gauthierhien.shoppinglist.model.Item
+import com.gauthierhien.shoppinglist.share.ShareStatus
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
@@ -46,9 +47,15 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
 
     private val repo get() = viewModel.app.repo
 
+    /** Opening the tool or coming back to it catches up with the other phone (spec 6.4). */
+    override fun willShow() {
+        viewModel.app.sync.onOpen()
+    }
+
     @Composable
     override fun Content() {
         val data by repo.data.collectAsState()
+        val share by viewModel.app.sharing.status.collectAsState()
         val toBuy = ShoppingList.toBuy(data.items)
         val purchased = ShoppingList.purchased(data.items)
 
@@ -56,6 +63,14 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
             LightTopBar(center = LightTopBarCenter.Text("Shopping List"))
 
             ScrollColumn(Modifier.weight(1f)) {
+                shareNotice(share)?.let {
+                    LightText(
+                        text = it,
+                        variant = LightTextVariant.Fine,
+                        lighten = true,
+                        modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
+                    )
+                }
                 if (toBuy.isEmpty()) {
                     // The iOS draft's empty state, kept as is (point 13).
                     LightText(
@@ -144,6 +159,18 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
     }
 
     private companion object {
+        /** One quiet line when sharing hit a problem; nothing when all is well or not sharing. */
+        fun shareNotice(status: ShareStatus): String? {
+            val on = status as? ShareStatus.On ?: return null
+            return when (on.problem) {
+                null -> null
+                ShareStatus.Problem.Offline ->
+                    if (on.pending) "Offline. Your changes will be shared later." else "Offline. The list may not be up to date."
+                ShareStatus.Problem.Unavailable -> "Sharing is unavailable right now."
+                ShareStatus.Problem.Gone -> "Sharing stopped working. See Settings."
+            }
+        }
+
         const val ICON_SIZE = 1.6f
         const val ROW_PADDING = 0.5f
     }

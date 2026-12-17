@@ -2,16 +2,24 @@ package com.gauthierhien.shoppinglist
 
 import com.gauthierhien.shoppinglist.share.DataStoreShareStore
 import com.gauthierhien.shoppinglist.share.HttpRelay
+import com.gauthierhien.shoppinglist.share.SHARE_SYNC_JOB
+import com.gauthierhien.shoppinglist.share.ShareStatus
 import com.gauthierhien.shoppinglist.share.Sharing
+import com.gauthierhien.shoppinglist.share.SyncScheduler
 import com.gauthierhien.shoppinglist.store.FileIo
 import com.gauthierhien.shoppinglist.store.Repository
 import com.thelightphone.sdk.EntryPoint
 import com.thelightphone.sdk.LightEntryPoint
 import com.thelightphone.sdk.LightFileShare
+import com.thelightphone.sdk.LightWork
 import com.thelightphone.sdk.SealedLightContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.thelightphone.toolmanager.ClientLeafNode
 import com.thelightphone.toolmanager.ClientToolManifest
@@ -61,9 +69,24 @@ class ShoppingListApp private constructor(context: SealedLightContext) {
     /** Work that outlives a screen (a sync started just before leaving one). */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** When the shared list talks to the relay (spec 6.4). */
+    val sync = SyncScheduler(sharing, scope, retryLater = { LightWork.enqueue(context, SHARE_SYNC_JOB) })
+
     init {
         scope.launch { sharing.restore() }
-        repo.onLocalChange = { scope.launch { sharing.markPending() } }
+        repo.onLocalChange = { sync.onLocalChange() }
+        // While sharing, changes kept offline go out as soon as the connection is back. Any
+        // change of network counts: the SDK's status can miss the moment the phone went offline.
+        // onConnected does nothing unless changes are waiting.
+        scope.launch {
+            sharing.status.map { it is ShareStatus.On }.distinctUntilChanged().collectLatest { on ->
+                if (on) {
+                    context.connectivity.observeNetworkStatus()
+                        .filter { it.isConnected }
+                        .collect { sync.onConnected() }
+                }
+            }
+        }
     }
 
     companion object {
