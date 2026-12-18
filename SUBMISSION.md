@@ -30,7 +30,7 @@ Sharing is off by default. Without it, everything stays on your phone and the to
 
 **Changelog de la build** : « Share the list with one other Light Phone. End-to-end encrypted, no account, off by default. »
 
-**Images** : garder les trois captures de la v1.0.0 ; en remplacer une par l'écran Sharing ou le code de partage si Light accepte la mise à jour des images (captures dans `captures/submit/`, à faire sur le LP3 en S10).
+**Images** : garder les trois captures de la v1.0.0 ; en remplacer une par le code de partage (`captures/submit/4-share-code.png`) si Light accepte la mise à jour des images. Les autres écrans du partage sont dans `captures/s10/`.
 
 ### Checklist v1.1.0
 
@@ -38,6 +38,10 @@ Sharing is off by default. Without it, everything stays on your phone and the to
 - [x] `lighttool.toml` : `versionName = "1.1.0"`, `versionCode = 2`, `serverPackage = "com.lightos"`
 - [x] README : partage, chiffrement, Cloudflare, confidentialité
 - [x] Relais déployé le 2026-12-18 sur le compte Cloudflare de Gauthier : `https://shoppinglist-relay.shoppinglist-relay.workers.dev` (`RELAY_URL` dans `share/Relay.kt`)
+- [x] Test à deux sur le LP3 avec l'émulateur, via le relais déployé, validé par Gauthier le 2026-12-18 (GAU-636) : appairage par QR, synchro dans les deux sens, modif hors ligne envoyée au retour du réseau, STOP
+- [ ] PR #6 à #10 fusionnées (accord Gauthier)
+- [ ] Tag `v1.1.0` poussé (accord Gauthier)
+- [ ] Build soumise sur le dashboard (Gauthier)
 - [ ] Test sur le LP3 et l'émulateur : appairage par QR, synchro, hors ligne, édition simultanée, arrêt du partage
 - [ ] Captures du partage
 - [ ] PR #6 à #10 fusionnées (accord Gauthier)
