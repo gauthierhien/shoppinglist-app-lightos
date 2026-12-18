@@ -39,13 +39,9 @@ Sharing is off by default. Without it, everything stays on your phone and the to
 - [x] README : partage, chiffrement, Cloudflare, confidentialité
 - [x] Relais déployé le 2026-12-18 sur le compte Cloudflare de Gauthier : `https://shoppinglist-relay.shoppinglist-relay.workers.dev` (`RELAY_URL` dans `share/Relay.kt`)
 - [x] Test à deux sur le LP3 avec l'émulateur, via le relais déployé, validé par Gauthier le 2026-12-18 (GAU-636) : appairage par QR, synchro dans les deux sens, modif hors ligne envoyée au retour du réseau, STOP
-- [ ] PR #6 à #10 fusionnées (accord Gauthier)
-- [ ] Tag `v1.1.0` poussé (accord Gauthier)
-- [ ] Build soumise sur le dashboard (Gauthier)
-- [ ] Test sur le LP3 et l'émulateur : appairage par QR, synchro, hors ligne, édition simultanée, arrêt du partage
-- [ ] Captures du partage
-- [ ] PR #6 à #10 fusionnées (accord Gauthier)
-- [ ] Tag `v1.1.0` poussé (accord Gauthier)
+- [x] Captures du partage dans `captures/s10/` et `captures/submit/4-share-code.png`
+- [x] PR #6 à #10 fusionnées (accord Gauthier, 2026-12-18)
+- [x] Tag `v1.1.0` poussé (accord Gauthier, 2026-12-18)
 - [ ] Build soumise sur le dashboard, ref `v1.1.0` (Gauthier)
 
 ---
