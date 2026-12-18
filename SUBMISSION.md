@@ -43,7 +43,7 @@ Sharing is off by default. Without it, everything stays on your phone and the to
 - [x] PR #6 à #10 fusionnées (accord Gauthier, 2026-12-18)
 - [x] Tag `v1.1.0` poussé (accord Gauthier, 2026-12-18)
 - [x] Relais redéployé le 2026-12-18 avec les listes effacées en 410 (GAU-639)
-- [ ] Test de STOP sur le LP3 (GAU-639)
+- [x] Test de STOP sur le LP3, validé par Gauthier le 2026-12-18 (GAU-639)
 - [ ] PR #11 et #12 fusionnées (accord Gauthier)
 - [ ] Tag `v1.1.1` poussé (accord Gauthier)
 - [ ] Build soumise sur le dashboard, ref `v1.1.1` (Gauthier)
