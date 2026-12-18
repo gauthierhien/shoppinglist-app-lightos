@@ -2,19 +2,19 @@
 
 Synthèse au 2026-12-14 : dépôt `light-sdk` 0.4.4 (README « Submitting Your Tool », `TOOL_GUIDELINES.md`, `docs/repo`, `docs/tool_metadata`), et retour d'expérience de Countdowns (publié), Subscriptions, Baby Log et To-do sur ce Mac.
 
-## Mise à jour v1.1.0 : partage à deux (GAU-636)
+## Mise à jour v1.1.1 : partage à deux (GAU-636, GAU-639)
 
-Préparée le 2026-12-17. La v1.0.0 a été soumise depuis le tag `v1.0.0`. La v1.1.0 ajoute le partage de la liste entre deux Light Phone (spec section 6).
+Préparée le 2026-12-17. La v1.0.0 a été soumise depuis le tag `v1.0.0`. La v1.1.0 ajoute le partage de la liste entre deux Light Phone (spec section 6) ; elle a été taguée mais pas soumise. La v1.1.1 la remplace : STOP arrête le partage sur les deux téléphones et le code ne marche plus (GAU-639). C'est elle qu'on soumet.
 
 ### Ce qui change pour la revue Light
 
 - **Réseau** : le tool fait désormais des requêtes, seulement quand l'utilisateur a activé le partage (désactivé par défaut). Elles vont vers un relais Cloudflare Worker dont le code est dans `relay/` du même dépôt public.
-- **Vie privée** : liste chiffrée de bout en bout sur le téléphone (AES-256-GCM, `javax.crypto`), le relais ne stocke qu'un blob chiffré, un numéro de révision et le hash d'un jeton. Pas de compte, pas d'analytics, logs Workers désactivés, liste effacée du relais après 180 jours sans écriture. Expliqué dans le README (section Privacy).
+- **Vie privée** : liste chiffrée de bout en bout sur le téléphone (AES-256-GCM, `javax.crypto`), le relais ne stocke qu'un blob chiffré, un numéro de révision et le hash d'un jeton. Pas de compte, pas d'analytics, logs Workers désactivés, liste effacée du relais après 180 jours sans écriture, ou dès que l'un des deux téléphones fait STOP. Expliqué dans le README (section Privacy).
 - **Permissions** déclarées dans `lighttool.toml` : `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA` (scan du code de partage avec `LightQrCodeScanner`).
 - **Dépendances** : `com.google.zxing:core` (liste autorisée du SDK) pour dessiner le QR ; ktor/OkHttp et DataStore viennent du SDK.
 - **Tâche de fond** : une seule tâche `LightWork` (`share-sync`), lancée uniquement quand un envoi a échoué, jamais périodique.
 - **SDK** : 0.4.7 (`upstream` vérifié le 2026-12-17).
-- `versionName = "1.1.0"`, `versionCode = 2`, `serverPackage = "com.lightos"`.
+- `versionName = "1.1.1"`, `versionCode = 3`, `serverPackage = "com.lightos"`.
 
 ### Description mise à jour (moins de 1000 caractères)
 
@@ -32,17 +32,21 @@ Sharing is off by default. Without it, everything stays on your phone and the to
 
 **Images** : garder les trois captures de la v1.0.0 ; en remplacer une par le code de partage (`captures/submit/4-share-code.png`) si Light accepte la mise à jour des images. Les autres écrans du partage sont dans `captures/s10/`.
 
-### Checklist v1.1.0
+### Checklist v1.1.1
 
 - [x] SDK à jour avec `upstream` (0.4.7)
-- [x] `lighttool.toml` : `versionName = "1.1.0"`, `versionCode = 2`, `serverPackage = "com.lightos"`
+- [x] `lighttool.toml` : `versionName = "1.1.1"`, `versionCode = 3`, `serverPackage = "com.lightos"`
 - [x] README : partage, chiffrement, Cloudflare, confidentialité
 - [x] Relais déployé le 2026-12-18 sur le compte Cloudflare de Gauthier : `https://shoppinglist-relay.shoppinglist-relay.workers.dev` (`RELAY_URL` dans `share/Relay.kt`)
 - [x] Test à deux sur le LP3 avec l'émulateur, via le relais déployé, validé par Gauthier le 2026-12-18 (GAU-636) : appairage par QR, synchro dans les deux sens, modif hors ligne envoyée au retour du réseau, STOP
 - [x] Captures du partage dans `captures/s10/` et `captures/submit/4-share-code.png`
 - [x] PR #6 à #10 fusionnées (accord Gauthier, 2026-12-18)
 - [x] Tag `v1.1.0` poussé (accord Gauthier, 2026-12-18)
-- [ ] Build soumise sur le dashboard, ref `v1.1.0` (Gauthier)
+- [x] Relais redéployé le 2026-12-18 avec les listes effacées en 410 (GAU-639)
+- [ ] Test de STOP sur le LP3 (GAU-639)
+- [ ] PR #11 et #12 fusionnées (accord Gauthier)
+- [ ] Tag `v1.1.1` poussé (accord Gauthier)
+- [ ] Build soumise sur le dashboard, ref `v1.1.1` (Gauthier)
 
 ---
 
