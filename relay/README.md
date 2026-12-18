@@ -16,10 +16,15 @@ creates the list. Without the token, nothing can be read, written or deleted.
 
 | Request | Answer |
 |---|---|
-| `GET /v1/lists/{listId}` | `200 {"rev": 3, "blob": "<base64>"}`, `404` if there is no such list |
+| `GET /v1/lists/{listId}` | `200 {"rev": 3, "blob": "<base64>"}`, `404` if there is no such list, `410` if it was deleted |
 | `PUT /v1/lists/{listId}` with `If-None-Match: *` and `{"blob": "<base64>"}` | `201 {"rev": 1}` (creates the list), `409 {rev, blob}` if it exists |
 | `PUT /v1/lists/{listId}` with `If-Match: <rev>` and `{"blob": "<base64>"}` | `200 {"rev": 4}`, or `409 {rev, blob}` with the current list when `rev` is stale, so the phone merges and retries without another request |
-| `DELETE /v1/lists/{listId}` | `204`, `404` if there is no such list |
+| `DELETE /v1/lists/{listId}` | `204` (also again on a deleted list), `404` if there is no such list |
+
+Deleting a list (STOP on a phone) leaves a mark with no content, the hash of its token and the
+date, for 180 days. `GET` and `PUT` on it answer `410`, even a `PUT` with `If-None-Match: *`: the
+other phone learns that sharing was stopped and can't bring the list back, and a code that
+leaked stops working. `404` means the list expired or never existed; a phone may create it again.
 
 Other answers: `401` (no token), `403` (wrong token), `400` (bad body), `413` (blob over 64 KiB
 once decoded), `428` (PUT without a precondition), `429` with `Retry-After` (over 60 requests a

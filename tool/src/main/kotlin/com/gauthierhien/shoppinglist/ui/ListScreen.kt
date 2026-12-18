@@ -168,6 +168,7 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
                     if (on.pending) "Offline. Your changes will be shared later." else "Offline. The list may not be up to date."
                 ShareStatus.Problem.Unavailable -> "Sharing is unavailable right now."
                 ShareStatus.Problem.Gone -> "Sharing stopped working. See Settings."
+                ShareStatus.Problem.Stopped -> "Sharing was stopped on the other phone."
             }
         }
 

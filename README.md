@@ -22,7 +22,7 @@ When you share the list, the two phones exchange it through a small relay run by
 
 - **End-to-end encrypted.** The share code holds a random list id and a random 256-bit key. The list is encrypted on the phone with AES-256-GCM before it leaves; the relay only ever stores that encrypted copy and can't read it. The key never leaves the two phones (it is kept in the tool's private storage, not in the folder the Tool Manager backs up).
 - **No account.** The relay knows a list only by its random id and a token derived from the key. It keeps nothing else: no phone number, no name, and its code writes no logs (Workers logs are turned off).
-- **Short-lived.** A shared list nobody wrote to for 180 days is deleted from the relay. Stop Sharing forgets the code on that phone, which keeps its copy of the list.
+- **Short-lived.** A shared list nobody wrote to for 180 days is deleted from the relay. STOP on either phone deletes the list from the relay and ends sharing on both phones; the code stops working, and each phone keeps its copy of the list.
 - **Anyone with the code can see and change the list.** Show it only to the person you share with.
 
 The tool asks for `INTERNET` and `ACCESS_NETWORK_STATE` (talking to the relay, sending changes made offline once the connection is back) and `CAMERA` (scanning the share code).

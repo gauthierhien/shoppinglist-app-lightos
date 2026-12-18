@@ -20,6 +20,8 @@ data class ShareState(
     val rev: Int = 0,
     /** Local changes the relay hasn't got yet. */
     val pending: Boolean = false,
+    /** The other phone stopped sharing: nothing goes on the network until this phone stops too. */
+    val stopped: Boolean = false,
 )
 
 interface ShareStore {
@@ -46,6 +48,8 @@ sealed interface ShareStatus {
         Unavailable,
         /** The relay doesn't know the list any more (expired). */
         Gone,
+        /** The other phone stopped sharing; this phone keeps its copy. */
+        Stopped,
     }
 }
 
@@ -66,7 +70,9 @@ class Sharing(
     /** Reads the stored state; call once at start. */
     suspend fun restore() {
         val state = store.load() ?: return
-        if (_status.value == ShareStatus.Off) _status.value = ShareStatus.On(pending = state.pending)
+        if (_status.value == ShareStatus.Off) {
+            _status.value = ShareStatus.On(pending = state.pending, problem = ShareStatus.Problem.Stopped.takeIf { state.stopped })
+        }
     }
 
     suspend fun link(): ShareLink? = store.load()?.link
@@ -102,6 +108,7 @@ class Sharing(
      */
     suspend fun sync(pull: Boolean = true) = mutex.withLock {
         val state = store.load() ?: return@withLock
+        if (state.stopped) return@withLock
         if (!pull && !state.pending) return@withLock
         _status.value = on { it.copy(syncing = true) }
         try {
@@ -114,6 +121,9 @@ class Sharing(
                 val remote = relay.get(state.link)
                 if (remote == null) recreate(state) else cycle(state, remote)
             }
+        } catch (e: RelayException.Stopped) {
+            store.save(state.copy(stopped = true))
+            _status.value = on { it.copy(syncing = false, problem = ShareStatus.Problem.Stopped) }
         } catch (e: RelayException) {
             _status.value = on {
                 it.copy(
@@ -123,6 +133,7 @@ class Sharing(
                         is RelayException.Offline -> ShareStatus.Problem.Offline
                         is RelayException.Unavailable -> ShareStatus.Problem.Unavailable
                         is RelayException.Gone -> ShareStatus.Problem.Gone
+                        is RelayException.Stopped -> ShareStatus.Problem.Stopped
                     },
                 )
             }
@@ -139,7 +150,21 @@ class Sharing(
     suspend fun isPending(): Boolean = store.load()?.pending == true
 
     /** "Stop sharing": this phone keeps its copy of the list; the other phone keeps sharing. */
+    /**
+     * STOP (spec 6.3): deletes the list from the relay, so sharing ends on both phones and the
+     * code stops working, then forgets the code here. Each phone keeps its copy. Needs the
+     * connection, unless the other phone already stopped: throws [RelayException.Offline] or
+     * [RelayException.Unavailable] and keeps sharing otherwise.
+     */
     suspend fun stop() = mutex.withLock {
+        val state = store.load()
+        if (state != null && !state.stopped) {
+            try {
+                relay.delete(state.link)
+            } catch (e: RelayException.Gone) {
+                // Expired, or a code that never worked: nothing left to delete.
+            }
+        }
         store.clear()
         _status.value = ShareStatus.Off
     }

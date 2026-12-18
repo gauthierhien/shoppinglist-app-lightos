@@ -89,14 +89,44 @@ describe("relay", () => {
     expect(new TextDecoder().decode(stored.blob as ArrayBuffer)).toBe("ciphertext");
   });
 
-  it("deletes a list", async () => {
+  it("deletes a list and answers 410 for it afterwards", async () => {
     const id = newId();
     await create(id);
     expect((await call("DELETE", id)).status).toBe(204);
+    // The other phone learns that sharing was stopped, and can't bring the list back.
+    expect((await call("GET", id)).status).toBe(410);
+    expect((await create(id, b64("again"))).status).toBe(410);
+    expect((await call("PUT", id, { body: { blob: b64("v2") }, headers: { "if-match": "1" } })).status).toBe(410);
+    // Its own STOP still works, and nothing else can use the id.
+    expect((await call("DELETE", id)).status).toBe(204);
+    expect((await call("GET", id, { token: OTHER })).status).toBe(403);
+    expect((await create(id, b64("new"), OTHER)).status).toBe(403);
+  });
+
+  it("keeps no content for a deleted list, and forgets it after 180 days", async () => {
+    const id = newId();
+    await create(id, b64("secret"));
+    await call("DELETE", id);
+    const stub = env.LISTS.get(env.LISTS.idFromName(id));
+    const rows = await runInDurableObject(stub, (_, state) => state.storage.sql.exec("SELECT * FROM list").toArray());
+    expect(rows).toHaveLength(0);
+    const alarm = await runInDurableObject(stub, (_, state) => state.storage.getAlarm());
+    expect(alarm).toBeGreaterThan(Date.now() + (EXPIRY_DAYS - 1) * 86_400_000);
+
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect((await call("GET", id)).status).toBe(410);
+    await runInDurableObject(stub, (_, state) => {
+      state.storage.sql.exec("UPDATE gone SET deleted_at = ?", Date.now() - (EXPIRY_DAYS + 1) * 86_400_000);
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
     expect((await call("GET", id)).status).toBe(404);
+  });
+
+  it("answers 404, not 410, for a list that expired", async () => {
+    const id = newId();
     expect((await call("DELETE", id)).status).toBe(404);
-    // The id can be used again, even with another token.
-    expect((await create(id, b64("new"), OTHER)).status).toBe(201);
+    expect((await call("GET", id)).status).toBe(404);
+    expect((await create(id)).status).toBe(201);
   });
 
   it("checks preconditions, sizes and bodies", async () => {

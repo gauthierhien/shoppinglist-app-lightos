@@ -66,15 +66,20 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
             }
             // Gauthier's call: the actions live in the bottom bar, labels in caps like LightOS.
             LightBottomBar(
-                items = when (status) {
+                items = when (val s = status) {
                     ShareStatus.Off -> listOf(
                         LightBarButton.Text(text = "SHOW CODE", contentDescription = "Show code", enabled = !working, onClick = ::showNewCode),
                         LightBarButton.Text(text = "SCAN CODE", contentDescription = "Scan code", enabled = !working, onClick = ::scan),
                     )
-                    is ShareStatus.On -> listOf(
-                        LightBarButton.Text(text = "SHOW CODE", contentDescription = "Show code", enabled = !working, onClick = ::showCurrentCode),
-                        LightBarButton.Text(text = "STOP", contentDescription = "Stop sharing", enabled = !working, onClick = ::confirmStop),
-                    )
+                    is ShareStatus.On -> if (s.problem == ShareStatus.Problem.Stopped) {
+                        // The code is dead: only tidying up is left.
+                        listOf(LightBarButton.Text(text = "OK", contentDescription = "Turn sharing off", enabled = !working, onClick = ::stop))
+                    } else {
+                        listOf(
+                            LightBarButton.Text(text = "SHOW CODE", contentDescription = "Show code", enabled = !working, onClick = ::showCurrentCode),
+                            LightBarButton.Text(text = "STOP", contentDescription = "Stop sharing", enabled = !working, onClick = ::confirmStop),
+                        )
+                    }
                 },
             )
         }
@@ -85,6 +90,7 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
         s.problem == ShareStatus.Problem.Offline -> if (s.pending) "Offline, changes kept" else "Offline"
         s.problem == ShareStatus.Problem.Unavailable -> "Unavailable right now"
         s.problem == ShareStatus.Problem.Gone -> "Not found on the relay"
+        s.problem == ShareStatus.Problem.Stopped -> "Stopped on the other phone"
         s.lastSync != null -> "Up to date, ${time(s.lastSync)}"
         else -> "On"
     }
@@ -121,9 +127,14 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
     }
 
     private fun confirmStop() {
-        navigateTo({ ConfirmScreen(it, "Stop sharing this list? This phone keeps its copy.", "STOP") }) { yes ->
-            if (yes == true) app.scope.launch { app.sharing.stop() }
+        navigateTo({ ConfirmScreen(it, "Stop sharing on both phones? Each phone keeps its copy, and the code stops working.", "STOP") }) { yes ->
+            if (yes == true) stop()
         }
+    }
+
+    private fun stop() = work("Stopping") {
+        app.sharing.stop()
+        message.value = null
     }
 
     /** Runs a network step, with a line under the actions while it runs and if it fails. */
@@ -137,7 +148,7 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
                 message.value = when (e) {
                     is RelayException.Offline -> "Sharing needs a connection."
                     is RelayException.Unavailable -> "Sharing is unavailable right now."
-                    is RelayException.Gone -> "This code doesn't work any more."
+                    is RelayException.Gone, is RelayException.Stopped -> "This code doesn't work any more."
                 }
             } finally {
                 busy.value = false
