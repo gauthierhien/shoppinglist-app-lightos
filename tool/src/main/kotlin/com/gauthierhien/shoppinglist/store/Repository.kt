@@ -34,6 +34,9 @@ class Repository(
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
     private val _data = MutableStateFlow(load())
+
+    /** Called after each local edit (not after a merge): sharing sends it to the other phone. */
+    @Volatile var onLocalChange: (() -> Unit)? = null
     val data: StateFlow<ShoppingData> = _data.asStateFlow()
 
     fun find(id: String): Item? = _data.value.items.firstOrNull { it.id == id }
@@ -170,7 +173,10 @@ class Repository(
     /** A local edit: dated for the other phone (S6), then saved. */
     private fun commit(next: ShoppingData) {
         val prev = _data.value
-        if (next != prev) save(Sync.stamp(prev, next, clock().toEpochMilli()))
+        if (next != prev) {
+            save(Sync.stamp(prev, next, clock().toEpochMilli()))
+            onLocalChange?.invoke()
+        }
     }
 
     private fun save(next: ShoppingData) {
@@ -207,5 +213,8 @@ class Repository(
             explicitNulls = false
             encodeDefaults = true
         }
+
+        /** The same format on one line, for what goes to the relay (S8). */
+        val compactJson = Json(json) { prettyPrint = false }
     }
 }

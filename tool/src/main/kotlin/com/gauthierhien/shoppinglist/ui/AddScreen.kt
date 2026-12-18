@@ -71,7 +71,7 @@ class AddViewModel(val app: ShoppingListApp) : LightViewModel<Unit>() {
  */
 class AddScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AddViewModel>(sealedActivity) {
     override val viewModelClass = AddViewModel::class.java
-    override fun createViewModel() = AddViewModel(ShoppingListApp.get(lightContext.fileShare))
+    override fun createViewModel() = AddViewModel(ShoppingListApp.get(lightContext))
 
     @Composable
     override fun Content() {

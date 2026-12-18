@@ -25,7 +25,7 @@ class ProductViewModel(val app: ShoppingListApp) : LightViewModel<Unit>()
 class ProductScreen(sealedActivity: SealedLightActivity, private val id: String) :
     LightScreen<Unit, ProductViewModel>(sealedActivity) {
     override val viewModelClass = ProductViewModel::class.java
-    override fun createViewModel() = ProductViewModel(ShoppingListApp.get(lightContext.fileShare))
+    override fun createViewModel() = ProductViewModel(ShoppingListApp.get(lightContext))
 
     private val repo get() = viewModel.app.repo
 

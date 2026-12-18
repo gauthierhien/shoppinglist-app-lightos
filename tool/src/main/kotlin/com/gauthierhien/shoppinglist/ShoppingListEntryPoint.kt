@@ -1,10 +1,18 @@
 package com.gauthierhien.shoppinglist
 
+import com.gauthierhien.shoppinglist.share.DataStoreShareStore
+import com.gauthierhien.shoppinglist.share.HttpRelay
+import com.gauthierhien.shoppinglist.share.Sharing
 import com.gauthierhien.shoppinglist.store.FileIo
 import com.gauthierhien.shoppinglist.store.Repository
 import com.thelightphone.sdk.EntryPoint
 import com.thelightphone.sdk.LightEntryPoint
 import com.thelightphone.sdk.LightFileShare
+import com.thelightphone.sdk.SealedLightContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.thelightphone.toolmanager.ClientLeafNode
 import com.thelightphone.toolmanager.ClientToolManifest
 import com.thelightphone.toolmanager.FileBrowserSpec
@@ -43,16 +51,27 @@ private class FileShareIo(private val share: LightFileShare) : FileIo {
     }
 }
 
-/** The one repository of the tool, shared by every screen. */
-class ShoppingListApp private constructor(share: LightFileShare) {
-    val repo = Repository(FileShareIo(share))
+/** The one repository of the tool, shared by every screen, and its sharing (spec 6). */
+class ShoppingListApp private constructor(context: SealedLightContext) {
+    val repo = Repository(FileShareIo(context.fileShare))
+
+    /** Off by default: without a share, nothing ever goes on the network. */
+    val sharing = Sharing(repo, HttpRelay(), DataStoreShareStore(context.dataStore))
+
+    /** Work that outlives a screen (a sync started just before leaving one). */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        scope.launch { sharing.restore() }
+        repo.onLocalChange = { scope.launch { sharing.markPending() } }
+    }
 
     companion object {
         @Volatile private var instance: ShoppingListApp? = null
 
         fun current(): ShoppingListApp? = instance
 
-        fun get(share: LightFileShare): ShoppingListApp =
-            instance ?: synchronized(this) { instance ?: ShoppingListApp(share).also { instance = it } }
+        fun get(context: SealedLightContext): ShoppingListApp =
+            instance ?: synchronized(this) { instance ?: ShoppingListApp(context).also { instance = it } }
     }
 }

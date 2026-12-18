@@ -19,7 +19,7 @@ class FavoriteScreen(sealedActivity: SealedLightActivity, private val id: String
     LightScreen<Unit, AppViewModel<Unit>>(sealedActivity) {
     @Suppress("UNCHECKED_CAST")
     override val viewModelClass = AppViewModel::class.java as Class<AppViewModel<Unit>>
-    override fun createViewModel() = AppViewModel<Unit>(ShoppingListApp.get(lightContext.fileShare))
+    override fun createViewModel() = AppViewModel<Unit>(ShoppingListApp.get(lightContext))
 
     private val repo get() = viewModel.app.repo
 

@@ -44,7 +44,7 @@ class CategoryPickerScreen(
 ) : LightScreen<CategoryPick, AppViewModel<CategoryPick>>(sealedActivity) {
     @Suppress("UNCHECKED_CAST")
     override val viewModelClass = AppViewModel::class.java as Class<AppViewModel<CategoryPick>>
-    override fun createViewModel() = AppViewModel<CategoryPick>(ShoppingListApp.get(lightContext.fileShare))
+    override fun createViewModel() = AppViewModel<CategoryPick>(ShoppingListApp.get(lightContext))
 
     private val repo get() = viewModel.app.repo
 
