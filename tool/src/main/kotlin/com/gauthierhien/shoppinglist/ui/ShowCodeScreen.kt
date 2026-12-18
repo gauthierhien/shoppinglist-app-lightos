@@ -30,7 +30,7 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 
 /**
  * The pairing code (spec 6.3): a QR code holding the list id and the key, for the other phone's
- * Scan Code. Black modules on a white square with its quiet zone, whatever the LightOS theme, so
+ * SCAN. Black modules on a white square with its quiet zone, whatever the LightOS theme, so
  * any camera reads it.
  */
 class ShowCodeScreen(sealedActivity: SealedLightActivity, private val link: ShareLink) :
@@ -49,7 +49,7 @@ class ShowCodeScreen(sealedActivity: SealedLightActivity, private val link: Shar
                     QrCode(matrix, Modifier.fillMaxWidth(0.8f).aspectRatio(1f))
                 }
                 LightText(
-                    text = "On the other Light Phone, open Shopping List, then Settings, Sharing, SCAN CODE.",
+                    text = "On the other Light Phone, open Shopping List, then Settings, Sharing, SCAN.",
                     variant = LightTextVariant.Copy,
                     modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()),
                 )

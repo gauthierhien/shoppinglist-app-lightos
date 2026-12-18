@@ -27,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Settings > Sharing (spec 6.3). Off: SHOW CODE (this phone creates the share) or SCAN CODE
+ * Settings > Sharing (spec 6.3). Off: SHOW CODE (this phone creates the share) or SCAN
  * (this phone joins one) in the bottom bar. On: the state of the last sync, SHOW CODE again, STOP.
  */
 class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppViewModel<Unit>>(sealedActivity) {
@@ -69,7 +69,7 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
                 items = when (val s = status) {
                     ShareStatus.Off -> listOf(
                         LightBarButton.Text(text = "SHOW CODE", contentDescription = "Show code", enabled = !working, onClick = ::showNewCode),
-                        LightBarButton.Text(text = "SCAN CODE", contentDescription = "Scan code", enabled = !working, onClick = ::scan),
+                        LightBarButton.Text(text = "SCAN", contentDescription = "Scan code", enabled = !working, onClick = ::scan),
                     )
                     is ShareStatus.On -> if (s.problem == ShareStatus.Problem.Stopped) {
                         // The code is dead: only tidying up is left.
