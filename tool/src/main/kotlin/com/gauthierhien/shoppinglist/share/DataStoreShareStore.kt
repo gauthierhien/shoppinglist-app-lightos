@@ -16,7 +16,7 @@ class DataStoreShareStore(private val dataStore: DataStore<Preferences>) : Share
         val id = prefs[LIST_ID] ?: return null
         val key = prefs[KEY] ?: return null
         val link = runCatching { ShareLink(id, Base64.getUrlDecoder().decode(key)) }.getOrNull() ?: return null
-        return ShareState(link, rev = prefs[REV] ?: 0, pending = prefs[PENDING] ?: false, stopped = prefs[STOPPED] ?: false)
+        return ShareState(link, rev = prefs[REV] ?: 0, pending = prefs[PENDING] ?: false)
     }
 
     override suspend fun save(state: ShareState) {
@@ -25,7 +25,6 @@ class DataStoreShareStore(private val dataStore: DataStore<Preferences>) : Share
             it[KEY] = ShareLink.b64url(state.link.key)
             it[REV] = state.rev
             it[PENDING] = state.pending
-            it[STOPPED] = state.stopped
         }
     }
 
@@ -35,7 +34,6 @@ class DataStoreShareStore(private val dataStore: DataStore<Preferences>) : Share
             it.remove(KEY)
             it.remove(REV)
             it.remove(PENDING)
-            it.remove(STOPPED)
         }
     }
 
@@ -44,6 +42,5 @@ class DataStoreShareStore(private val dataStore: DataStore<Preferences>) : Share
         val KEY = stringPreferencesKey("share.key")
         val REV = intPreferencesKey("share.rev")
         val PENDING = booleanPreferencesKey("share.pending")
-        val STOPPED = booleanPreferencesKey("share.stopped")
     }
 }

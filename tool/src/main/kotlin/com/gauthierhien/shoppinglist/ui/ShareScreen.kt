@@ -44,9 +44,14 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
         app.scope.launch { app.sync.run(pull = true) }
     }
 
+    override fun onAppPause() {
+        app.sharing.dismissStoppedNote()
+    }
+
     @Composable
     override fun Content() {
         val status by app.sharing.status.collectAsState()
+        val stoppedElsewhere by app.sharing.stoppedElsewhere.collectAsState()
         val msg by message
         val working by busy
         Scaffold {
@@ -57,6 +62,7 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
             ScrollColumn(Modifier.weight(1f).swipeBack { goBack() }) {
                 when (val s = status) {
                     ShareStatus.Off -> {
+                        if (stoppedElsewhere) Paragraph("Sharing was stopped on the other phone. This phone kept its copy of the list.")
                         Paragraph("Share this list with one other Light Phone. Products, categories and favorites stay the same on both phones.")
                         Note("The list is encrypted on the phone. The relay it goes through can't read it.")
                     }
@@ -66,20 +72,15 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
             }
             // Gauthier's call: the actions live in the bottom bar, labels in caps like LightOS.
             LightBottomBar(
-                items = when (val s = status) {
+                items = when (status) {
                     ShareStatus.Off -> listOf(
                         LightBarButton.Text(text = "SHOW CODE", contentDescription = "Show code", enabled = !working, onClick = ::showNewCode),
                         LightBarButton.Text(text = "SCAN", contentDescription = "Scan code", enabled = !working, onClick = ::scan),
                     )
-                    is ShareStatus.On -> if (s.problem == ShareStatus.Problem.Stopped) {
-                        // The code is dead: only tidying up is left.
-                        listOf(LightBarButton.Text(text = "OK", contentDescription = "Turn sharing off", enabled = !working, onClick = ::stop))
-                    } else {
-                        listOf(
-                            LightBarButton.Text(text = "SHOW CODE", contentDescription = "Show code", enabled = !working, onClick = ::showCurrentCode),
-                            LightBarButton.Text(text = "STOP", contentDescription = "Stop sharing", enabled = !working, onClick = ::confirmStop),
-                        )
-                    }
+                    is ShareStatus.On -> listOf(
+                        LightBarButton.Text(text = "SHOW CODE", contentDescription = "Show code", enabled = !working, onClick = ::showCurrentCode),
+                        LightBarButton.Text(text = "STOP", contentDescription = "Stop sharing", enabled = !working, onClick = ::confirmStop),
+                    )
                 },
             )
         }
@@ -90,7 +91,6 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
         s.problem == ShareStatus.Problem.Offline -> if (s.pending) "Offline, changes kept" else "Offline"
         s.problem == ShareStatus.Problem.Unavailable -> "Unavailable right now"
         s.problem == ShareStatus.Problem.Gone -> "Not found on the relay"
-        s.problem == ShareStatus.Problem.Stopped -> "Stopped on the other phone"
         s.lastSync != null -> "Up to date, ${time(s.lastSync)}"
         else -> "On"
     }

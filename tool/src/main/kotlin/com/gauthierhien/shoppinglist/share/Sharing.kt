@@ -20,8 +20,6 @@ data class ShareState(
     val rev: Int = 0,
     /** Local changes the relay hasn't got yet. */
     val pending: Boolean = false,
-    /** The other phone stopped sharing: nothing goes on the network until this phone stops too. */
-    val stopped: Boolean = false,
 )
 
 interface ShareStore {
@@ -48,8 +46,6 @@ sealed interface ShareStatus {
         Unavailable,
         /** The relay doesn't know the list any more (expired). */
         Gone,
-        /** The other phone stopped sharing; this phone keeps its copy. */
-        Stopped,
     }
 }
 
@@ -66,13 +62,23 @@ class Sharing(
     private val mutex = Mutex()
     private val _status = MutableStateFlow<ShareStatus>(ShareStatus.Off)
     val status: StateFlow<ShareStatus> = _status.asStateFlow()
+    private val _stoppedElsewhere = MutableStateFlow(false)
+
+    /**
+     * The other phone stopped sharing and this one turned sharing off by itself (spec 6.3). Kept
+     * in memory only: the list says so during this visit, until the person leaves the tool.
+     */
+    val stoppedElsewhere: StateFlow<Boolean> = _stoppedElsewhere.asStateFlow()
+
+    /** Called when the person leaves the tool: the note was seen. */
+    fun dismissStoppedNote() {
+        _stoppedElsewhere.value = false
+    }
 
     /** Reads the stored state; call once at start. */
     suspend fun restore() {
         val state = store.load() ?: return
-        if (_status.value == ShareStatus.Off) {
-            _status.value = ShareStatus.On(pending = state.pending, problem = ShareStatus.Problem.Stopped.takeIf { state.stopped })
-        }
+        if (_status.value == ShareStatus.Off) _status.value = ShareStatus.On(pending = state.pending)
     }
 
     suspend fun link(): ShareLink? = store.load()?.link
@@ -88,6 +94,7 @@ class Sharing(
         val rev = (saved as? PutResult.Saved)?.rev ?: throw RelayException.Unavailable(409)
         store.save(ShareState(link, rev))
         _status.value = ShareStatus.On(lastSync = clock())
+        _stoppedElsewhere.value = false
         link
     }
 
@@ -99,6 +106,7 @@ class Sharing(
         val remote = relay.get(link) ?: throw RelayException.Gone(404)
         store.save(ShareState(link, rev = 0, pending = true))
         _status.value = ShareStatus.On(syncing = true)
+        _stoppedElsewhere.value = false
         cycle(ShareState(link, rev = 0, pending = true), remote)
     }
 
@@ -108,7 +116,6 @@ class Sharing(
      */
     suspend fun sync(pull: Boolean = true) = mutex.withLock {
         val state = store.load() ?: return@withLock
-        if (state.stopped) return@withLock
         if (!pull && !state.pending) return@withLock
         _status.value = on { it.copy(syncing = true) }
         try {
@@ -122,8 +129,10 @@ class Sharing(
                 if (remote == null) recreate(state) else cycle(state, remote)
             }
         } catch (e: RelayException.Stopped) {
-            store.save(state.copy(stopped = true))
-            _status.value = on { it.copy(syncing = false, problem = ShareStatus.Problem.Stopped) }
+            // The other phone pressed STOP: the code is dead, so this phone lets go of it too.
+            store.clear()
+            _status.value = ShareStatus.Off
+            _stoppedElsewhere.value = true
         } catch (e: RelayException) {
             _status.value = on {
                 it.copy(
@@ -133,7 +142,7 @@ class Sharing(
                         is RelayException.Offline -> ShareStatus.Problem.Offline
                         is RelayException.Unavailable -> ShareStatus.Problem.Unavailable
                         is RelayException.Gone -> ShareStatus.Problem.Gone
-                        is RelayException.Stopped -> ShareStatus.Problem.Stopped
+                        is RelayException.Stopped -> error("handled above")
                     },
                 )
             }
@@ -153,12 +162,12 @@ class Sharing(
     /**
      * STOP (spec 6.3): deletes the list from the relay, so sharing ends on both phones and the
      * code stops working, then forgets the code here. Each phone keeps its copy. Needs the
-     * connection, unless the other phone already stopped: throws [RelayException.Offline] or
-     * [RelayException.Unavailable] and keeps sharing otherwise.
+     * connection: throws [RelayException.Offline] or [RelayException.Unavailable] and keeps
+     * sharing otherwise.
      */
     suspend fun stop() = mutex.withLock {
         val state = store.load()
-        if (state != null && !state.stopped) {
+        if (state != null) {
             try {
                 relay.delete(state.link)
             } catch (e: RelayException.Gone) {

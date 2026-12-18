@@ -294,35 +294,26 @@ class SharingTest {
         assertEquals(listOf("Milk"), b.names())
         assertNull(relay.lists[link.listId])
 
-        // B's new products stay on B, and A learns that sharing was stopped.
+        // B's new products stay on B. A learns that sharing was stopped and turns it off by itself.
         b.later(); b.repo.add("Local only")
         b.sharing.sync(pull = false)
         a.later(); a.repo.add("Eggs")
         a.sharing.sync()
-        val status = assertIs<ShareStatus.On>(a.sharing.status.value)
-        assertEquals(ShareStatus.Problem.Stopped, status.problem)
+        assertEquals(ShareStatus.Off, a.sharing.status.value)
+        assertTrue(a.sharing.stoppedElsewhere.value)
+        assertNull(a.store.state)
         assertEquals(listOf("Milk", "Eggs"), a.names())
-        // A never brings the list back, and goes quiet until its own STOP.
+        // A never brings the list back, and goes quiet.
         assertNull(relay.lists[link.listId])
         val before = relay.requests
         a.sharing.sync()
-        assertEquals(before, relay.requests)
         a.sharing.stop()
         assertEquals(before, relay.requests)
-        assertEquals(ShareStatus.Off, a.sharing.status.value)
-    }
+        assertEquals(ShareStatus.Off, Sharing(a.repo, relay, a.store).also { it.restore() }.status.value)
 
-    @Test
-    fun theStoppedStateSurvivesARestart() = runBlocking<Unit> {
-        val relay = FakeRelay()
-        val a = SharingPhone("a", relay)
-        val b = SharingPhone("b", relay)
-        b.sharing.join(a.sharing.start())
-        b.sharing.stop()
-        a.sharing.sync()
-        val restarted = Sharing(a.repo, relay, a.store)
-        restarted.restore()
-        assertEquals(ShareStatus.Problem.Stopped, assertIs<ShareStatus.On>(restarted.status.value).problem)
+        // Sharing again clears the note.
+        a.sharing.start()
+        assertFalse(a.sharing.stoppedElsewhere.value)
     }
 
     @Test
