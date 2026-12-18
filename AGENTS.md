@@ -10,6 +10,8 @@ Conventions inherited from Countdowns, Trails, Babylog, Subscriptions and To-do:
 
 The repo stays private until submission; making it public and every publishing step need Gauthier's OK.
 
+Sharing (v1.1, spec section 6) goes through the relay in `relay/` (Cloudflare Worker + SQLite Durable Object, Workers Free plan): `cd relay && npm install && npm run check && npm test`. Deploying needs Gauthier's Cloudflare account, logged in by Gauthier himself (`npx wrangler login`); never type credentials.
+
 ## Build and test
 
 ```bash
