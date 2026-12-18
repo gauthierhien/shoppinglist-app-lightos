@@ -27,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Settings > Sharing (spec 6.3). Off: SHOW CODE (this phone creates the share) or SCAN CODE
+ * Settings > Sharing (spec 6.3). Off: SHOW CODE (this phone creates the share) or SCAN
  * (this phone joins one) in the bottom bar. On: the state of the last sync, SHOW CODE again, STOP.
  */
 class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppViewModel<Unit>>(sealedActivity) {
@@ -44,9 +44,14 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
         app.scope.launch { app.sync.run(pull = true) }
     }
 
+    override fun onAppPause() {
+        app.sharing.dismissStoppedNote()
+    }
+
     @Composable
     override fun Content() {
         val status by app.sharing.status.collectAsState()
+        val stoppedElsewhere by app.sharing.stoppedElsewhere.collectAsState()
         val msg by message
         val working by busy
         Scaffold {
@@ -57,6 +62,7 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
             ScrollColumn(Modifier.weight(1f).swipeBack { goBack() }) {
                 when (val s = status) {
                     ShareStatus.Off -> {
+                        if (stoppedElsewhere) Paragraph("Sharing was stopped on the other phone. This phone kept its copy of the list.")
                         Paragraph("Share this list with one other Light Phone. Products, categories and favorites stay the same on both phones.")
                         Note("The list is encrypted on the phone. The relay it goes through can't read it.")
                     }
@@ -69,7 +75,7 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
                 items = when (status) {
                     ShareStatus.Off -> listOf(
                         LightBarButton.Text(text = "SHOW CODE", contentDescription = "Show code", enabled = !working, onClick = ::showNewCode),
-                        LightBarButton.Text(text = "SCAN CODE", contentDescription = "Scan code", enabled = !working, onClick = ::scan),
+                        LightBarButton.Text(text = "SCAN", contentDescription = "Scan code", enabled = !working, onClick = ::scan),
                     )
                     is ShareStatus.On -> listOf(
                         LightBarButton.Text(text = "SHOW CODE", contentDescription = "Show code", enabled = !working, onClick = ::showCurrentCode),
@@ -121,9 +127,14 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
     }
 
     private fun confirmStop() {
-        navigateTo({ ConfirmScreen(it, "Stop sharing this list? This phone keeps its copy.", "STOP") }) { yes ->
-            if (yes == true) app.scope.launch { app.sharing.stop() }
+        navigateTo({ ConfirmScreen(it, "Stop sharing on both phones? Each phone keeps its copy, and the code stops working.", "STOP") }) { yes ->
+            if (yes == true) stop()
         }
+    }
+
+    private fun stop() = work("Stopping") {
+        app.sharing.stop()
+        message.value = null
     }
 
     /** Runs a network step, with a line under the actions while it runs and if it fails. */
@@ -137,7 +148,7 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
                 message.value = when (e) {
                     is RelayException.Offline -> "Sharing needs a connection."
                     is RelayException.Unavailable -> "Sharing is unavailable right now."
-                    is RelayException.Gone -> "This code doesn't work any more."
+                    is RelayException.Gone, is RelayException.Stopped -> "This code doesn't work any more."
                 }
             } finally {
                 busy.value = false

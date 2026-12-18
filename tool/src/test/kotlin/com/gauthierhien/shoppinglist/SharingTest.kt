@@ -30,12 +30,15 @@ import kotlinx.coroutines.runBlocking
 class FakeRelay : Relay {
     class Stored(var rev: Int, var blob: ByteArray, val token: String)
     val lists = mutableMapOf<String, Stored>()
+    /** Deleted lists: the relay answers 410 for them (relay/src/index.ts). */
+    val deleted = mutableSetOf<String>()
     var requests = 0
     var offline = false
 
     private fun check(link: ShareLink): Stored? {
         requests++
         if (offline) throw RelayException.Offline()
+        if (link.listId in deleted) throw RelayException.Stopped()
         val stored = lists[link.listId] ?: return null
         if (stored.token != link.token()) throw RelayException.Gone(403)
         return stored
@@ -58,8 +61,11 @@ class FakeRelay : Relay {
     }
 
     override suspend fun delete(link: ShareLink) {
-        check(link)
-        lists.remove(link.listId)
+        val stored = runCatching { check(link) }.getOrElse { if (it is RelayException.Stopped) return else throw it }
+        if (stored != null) {
+            lists.remove(link.listId)
+            deleted += link.listId
+        }
     }
 }
 
@@ -276,7 +282,7 @@ class SharingTest {
     }
 
     @Test
-    fun stopSharingKeepsTheListAndTheOtherPhoneGoesOn() = runBlocking<Unit> {
+    fun stopEndsSharingOnBothPhonesAndEachKeepsItsCopy() = runBlocking<Unit> {
         val relay = FakeRelay()
         val a = SharingPhone("a", relay)
         val b = SharingPhone("b", relay)
@@ -286,12 +292,53 @@ class SharingTest {
         b.sharing.stop()
         assertEquals(ShareStatus.Off, b.sharing.status.value)
         assertEquals(listOf("Milk"), b.names())
+        assertNull(relay.lists[link.listId])
 
+        // B's new products stay on B. A learns that sharing was stopped and turns it off by itself.
         b.later(); b.repo.add("Local only")
         b.sharing.sync(pull = false)
+        a.later(); a.repo.add("Eggs")
         a.sharing.sync()
-        assertEquals(listOf("Milk"), a.names())
-        assertNotNull(relay.lists[link.listId])
+        assertEquals(ShareStatus.Off, a.sharing.status.value)
+        assertTrue(a.sharing.stoppedElsewhere.value)
+        assertNull(a.store.state)
+        assertEquals(listOf("Milk", "Eggs"), a.names())
+        // A never brings the list back, and goes quiet.
+        assertNull(relay.lists[link.listId])
+        val before = relay.requests
+        a.sharing.sync()
+        a.sharing.stop()
+        assertEquals(before, relay.requests)
+        assertEquals(ShareStatus.Off, Sharing(a.repo, relay, a.store).also { it.restore() }.status.value)
+
+        // Sharing again clears the note.
+        a.sharing.start()
+        assertFalse(a.sharing.stoppedElsewhere.value)
+    }
+
+    @Test
+    fun anOldCodeCanNotJoinAfterStop() = runBlocking<Unit> {
+        val relay = FakeRelay()
+        val a = SharingPhone("a", relay)
+        val c = SharingPhone("c", relay)
+        val link = a.sharing.start()
+        a.sharing.stop()
+        assertFailsWith<RelayException.Stopped> { c.sharing.join(link) }
+        assertEquals(ShareStatus.Off, c.sharing.status.value)
+    }
+
+    @Test
+    fun stopNeedsTheConnectionAndKeepsSharingOtherwise() = runBlocking<Unit> {
+        val relay = FakeRelay()
+        val a = SharingPhone("a", relay)
+        val link = a.sharing.start()
+        relay.offline = true
+        assertFailsWith<RelayException.Offline> { a.sharing.stop() }
+        assertIs<ShareStatus.On>(a.sharing.status.value)
+        assertEquals(link, a.sharing.link())
+        relay.offline = false
+        a.sharing.stop()
+        assertEquals(ShareStatus.Off, a.sharing.status.value)
     }
 
     @Test

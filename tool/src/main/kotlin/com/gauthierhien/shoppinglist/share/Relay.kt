@@ -36,8 +36,10 @@ sealed class RelayException(message: String) : Exception(message) {
     }
     /** Too many requests, or the relay is down. */
     class Unavailable(val status: Int) : RelayException("relay unavailable ($status)")
-    /** The list is gone from the relay (stopped, expired) or the code is wrong. */
+    /** The list is gone from the relay (expired) or the code is wrong. */
     class Gone(val status: Int) : RelayException("list gone ($status)")
+    /** One of the phones stopped sharing: the relay deleted the list and won't take it back (410). */
+    class Stopped : RelayException("sharing was stopped")
 }
 
 /** The relay API of `relay/README.md`. */
@@ -92,7 +94,7 @@ class HttpRelay(private val baseUrl: String = RELAY_URL) : Relay {
 
     override suspend fun delete(link: ShareLink) {
         val response = call { client.delete(url(link)) { auth(link) } }
-        if (response.status.value !in setOf(204, 404)) throw failure(response.status.value)
+        if (response.status.value !in setOf(204, 404, 410)) throw failure(response.status.value)
     }
 
     private fun url(link: ShareLink) = "$baseUrl/v1/lists/${link.listId}"
@@ -108,8 +110,11 @@ class HttpRelay(private val baseUrl: String = RELAY_URL) : Relay {
             throw RelayException.Offline(e)
         }
 
-    private fun failure(status: Int): RelayException =
-        if (status == 401 || status == 403 || status == 404) RelayException.Gone(status) else RelayException.Unavailable(status)
+    private fun failure(status: Int): RelayException = when (status) {
+        410 -> RelayException.Stopped()
+        401, 403, 404 -> RelayException.Gone(status)
+        else -> RelayException.Unavailable(status)
+    }
 
     private fun remote(text: String): Remote {
         val body = json.decodeFromString(GetBody.serializer(), text)

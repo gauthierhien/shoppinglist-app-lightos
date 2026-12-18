@@ -11,6 +11,11 @@
  *                                             can merge without another request
  *   DELETE /v1/lists/{listId}              -> 204 | 404
  *
+ * A deleted list leaves a mark with no content (the hash of its token and the date) for 180
+ * days: GET and PUT on it answer 410, even a PUT that would create it again. Stopping a share
+ * on one phone ends it on the other one too, and a code that leaked stops working.
+ * 404 means the list expired or never existed, and a phone may create it again.
+ *
  * Every request carries `Authorization: Bearer <token>`, a token the phones derive from the
  * shared key (HMAC). The relay stores only its SHA-256 hash, set by the request that creates
  * the list. blob is base64 (standard alphabet), at most 64 KiB once decoded.
@@ -54,7 +59,7 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-/** One shared list. A single row: rev, blob, hash of the token, last write. */
+/** One shared list. A single row: rev, blob, hash of the token, last write. Or, once deleted, a mark. */
 export class SharedList extends DurableObject<Env> {
   private sql: SqlStorage;
   private minute = { start: 0, count: 0 };
@@ -74,6 +79,11 @@ export class SharedList extends DurableObject<Env> {
       token_hash TEXT NOT NULL,
       updated_at INTEGER NOT NULL
     )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS gone (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      token_hash TEXT NOT NULL,
+      deleted_at INTEGER NOT NULL
+    )`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS usage (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       day INTEGER NOT NULL,
@@ -87,6 +97,11 @@ export class SharedList extends DurableObject<Env> {
 
     const token = (request.headers.get("authorization") ?? "").slice(7).trim();
     const hash = await sha256(token);
+    const gone = this.gone();
+    if (gone) {
+      if (!(await sameHash(gone.token_hash, hash))) return error(403, "forbidden");
+      return request.method === "DELETE" ? new Response(null, { status: 204 }) : error(410, "sharing was stopped");
+    }
     const row = this.row();
     if (row && !(await sameHash(row.token_hash, hash))) return error(403, "forbidden");
 
@@ -96,14 +111,22 @@ export class SharedList extends DurableObject<Env> {
       case "DELETE":
         if (!row) return error(404, "no such list");
         await this.wipe();
+        this.sql.exec("INSERT INTO gone (id, token_hash, deleted_at) VALUES (1, ?, ?)", row.token_hash, Date.now());
+        await this.ctx.storage.setAlarm(Date.now() + EXPIRY_DAYS * DAY_MS);
         return new Response(null, { status: 204 });
       default:
         return this.put(request, row, hash);
     }
   }
 
-  /** Lists nobody wrote to for 180 days disappear. */
+  /** Lists nobody wrote to for 180 days disappear, and so do the marks of deleted lists. */
   async alarm(): Promise<void> {
+    const gone = this.gone();
+    if (gone) {
+      if (Date.now() - gone.deleted_at >= EXPIRY_DAYS * DAY_MS) await this.wipe();
+      else await this.ctx.storage.setAlarm(gone.deleted_at + EXPIRY_DAYS * DAY_MS);
+      return;
+    }
     const row = this.row();
     if (!row || Date.now() - row.updated_at >= EXPIRY_DAYS * DAY_MS) await this.wipe();
     else await this.ctx.storage.setAlarm(row.updated_at + EXPIRY_DAYS * DAY_MS);
@@ -158,6 +181,12 @@ export class SharedList extends DurableObject<Env> {
       token_hash: r.token_hash as string,
       updated_at: r.updated_at as number,
     };
+  }
+
+  private gone(): { token_hash: string; deleted_at: number } | null {
+    const rows = this.sql.exec("SELECT token_hash, deleted_at FROM gone WHERE id = 1").toArray();
+    if (rows.length === 0) return null;
+    return { token_hash: rows[0].token_hash as string, deleted_at: rows[0].deleted_at as number };
   }
 
   private async wipe(): Promise<void> {

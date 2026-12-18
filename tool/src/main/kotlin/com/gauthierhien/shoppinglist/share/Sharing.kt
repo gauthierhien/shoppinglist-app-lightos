@@ -62,6 +62,18 @@ class Sharing(
     private val mutex = Mutex()
     private val _status = MutableStateFlow<ShareStatus>(ShareStatus.Off)
     val status: StateFlow<ShareStatus> = _status.asStateFlow()
+    private val _stoppedElsewhere = MutableStateFlow(false)
+
+    /**
+     * The other phone stopped sharing and this one turned sharing off by itself (spec 6.3). Kept
+     * in memory only: the list says so during this visit, until the person leaves the tool.
+     */
+    val stoppedElsewhere: StateFlow<Boolean> = _stoppedElsewhere.asStateFlow()
+
+    /** Called when the person leaves the tool: the note was seen. */
+    fun dismissStoppedNote() {
+        _stoppedElsewhere.value = false
+    }
 
     /** Reads the stored state; call once at start. */
     suspend fun restore() {
@@ -82,6 +94,7 @@ class Sharing(
         val rev = (saved as? PutResult.Saved)?.rev ?: throw RelayException.Unavailable(409)
         store.save(ShareState(link, rev))
         _status.value = ShareStatus.On(lastSync = clock())
+        _stoppedElsewhere.value = false
         link
     }
 
@@ -93,6 +106,7 @@ class Sharing(
         val remote = relay.get(link) ?: throw RelayException.Gone(404)
         store.save(ShareState(link, rev = 0, pending = true))
         _status.value = ShareStatus.On(syncing = true)
+        _stoppedElsewhere.value = false
         cycle(ShareState(link, rev = 0, pending = true), remote)
     }
 
@@ -114,6 +128,11 @@ class Sharing(
                 val remote = relay.get(state.link)
                 if (remote == null) recreate(state) else cycle(state, remote)
             }
+        } catch (e: RelayException.Stopped) {
+            // The other phone pressed STOP: the code is dead, so this phone lets go of it too.
+            store.clear()
+            _status.value = ShareStatus.Off
+            _stoppedElsewhere.value = true
         } catch (e: RelayException) {
             _status.value = on {
                 it.copy(
@@ -123,6 +142,7 @@ class Sharing(
                         is RelayException.Offline -> ShareStatus.Problem.Offline
                         is RelayException.Unavailable -> ShareStatus.Problem.Unavailable
                         is RelayException.Gone -> ShareStatus.Problem.Gone
+                        is RelayException.Stopped -> error("handled above")
                     },
                 )
             }
@@ -139,7 +159,21 @@ class Sharing(
     suspend fun isPending(): Boolean = store.load()?.pending == true
 
     /** "Stop sharing": this phone keeps its copy of the list; the other phone keeps sharing. */
+    /**
+     * STOP (spec 6.3): deletes the list from the relay, so sharing ends on both phones and the
+     * code stops working, then forgets the code here. Each phone keeps its copy. Needs the
+     * connection: throws [RelayException.Offline] or [RelayException.Unavailable] and keeps
+     * sharing otherwise.
+     */
     suspend fun stop() = mutex.withLock {
+        val state = store.load()
+        if (state != null) {
+            try {
+                relay.delete(state.link)
+            } catch (e: RelayException.Gone) {
+                // Expired, or a code that never worked: nothing left to delete.
+            }
+        }
         store.clear()
         _status.value = ShareStatus.Off
     }

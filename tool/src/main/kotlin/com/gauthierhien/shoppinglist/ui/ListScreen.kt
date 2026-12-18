@@ -52,10 +52,15 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
         viewModel.app.sync.onOpen()
     }
 
+    override fun onAppPause() {
+        viewModel.app.sharing.dismissStoppedNote()
+    }
+
     @Composable
     override fun Content() {
         val data by repo.data.collectAsState()
         val share by viewModel.app.sharing.status.collectAsState()
+        val stoppedElsewhere by viewModel.app.sharing.stoppedElsewhere.collectAsState()
         val toBuy = ShoppingList.toBuy(data.items)
         val purchased = ShoppingList.purchased(data.items)
 
@@ -63,7 +68,7 @@ class ListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, ListVi
             LightTopBar(center = LightTopBarCenter.Text("Shopping List"))
 
             ScrollColumn(Modifier.weight(1f)) {
-                shareNotice(share)?.let {
+                (if (stoppedElsewhere) "Sharing was stopped on the other phone." else shareNotice(share))?.let {
                     LightText(
                         text = it,
                         variant = LightTextVariant.Fine,
