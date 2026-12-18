@@ -1,6 +1,5 @@
 package com.gauthierhien.shoppinglist.ui
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -14,13 +13,13 @@ import com.gauthierhien.shoppinglist.share.ShareStatus
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightBarButton
+import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
-import com.thelightphone.sdk.ui.lightClickable
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -28,8 +27,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Settings > Sharing (spec 6.3). Off: Show Code (this phone creates the share) or Scan Code
- * (this phone joins one). On: the state of the last sync, Show Code again, Stop Sharing.
+ * Settings > Sharing (spec 6.3). Off: SHOW CODE (this phone creates the share) or SCAN CODE
+ * (this phone joins one) in the bottom bar. On: the state of the last sync, SHOW CODE again, STOP.
  */
 class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppViewModel<Unit>>(sealedActivity) {
     @Suppress("UNCHECKED_CAST")
@@ -59,18 +58,25 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
                 when (val s = status) {
                     ShareStatus.Off -> {
                         Paragraph("Share this list with one other Light Phone. Products, categories and favorites stay the same on both phones.")
-                        Action("Show Code", enabled = !working, onClick = ::showNewCode)
-                        Action("Scan Code", enabled = !working, onClick = ::scan)
                         Note("The list is encrypted on the phone. The relay it goes through can't read it.")
                     }
-                    is ShareStatus.On -> {
-                        ValueField("Status", describe(s), onClick = null)
-                        Action("Show Code", enabled = !working, onClick = ::showCurrentCode)
-                        Action("Stop Sharing", enabled = !working, onClick = ::confirmStop)
-                    }
+                    is ShareStatus.On -> ValueField("Status", describe(s), onClick = null)
                 }
                 msg?.let { Note(it) }
             }
+            // Gauthier's call: the actions live in the bottom bar, labels in caps like LightOS.
+            LightBottomBar(
+                items = when (status) {
+                    ShareStatus.Off -> listOf(
+                        LightBarButton.Text(text = "SHOW CODE", contentDescription = "Show code", enabled = !working, onClick = ::showNewCode),
+                        LightBarButton.Text(text = "SCAN CODE", contentDescription = "Scan code", enabled = !working, onClick = ::scan),
+                    )
+                    is ShareStatus.On -> listOf(
+                        LightBarButton.Text(text = "SHOW CODE", contentDescription = "Show code", enabled = !working, onClick = ::showCurrentCode),
+                        LightBarButton.Text(text = "STOP", contentDescription = "Stop sharing", enabled = !working, onClick = ::confirmStop),
+                    )
+                },
+            )
         }
     }
 
@@ -147,18 +153,5 @@ class ShareScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, AppVi
     @Composable
     private fun Note(text: String) {
         LightText(text = text, variant = LightTextVariant.Copy, lighten = true, modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()))
-    }
-
-    @Composable
-    private fun Action(label: String, enabled: Boolean, onClick: () -> Unit) {
-        LightText(
-            text = label,
-            variant = LightTextVariant.Copy,
-            lighten = !enabled,
-            modifier = Modifier
-                .fillMaxWidth()
-                .lightClickable(onClickLabel = label, onClick = { if (enabled) onClick() })
-                .padding(vertical = 0.5f.gridUnitsAsDp()),
-        )
     }
 }

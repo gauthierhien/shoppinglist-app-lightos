@@ -7,13 +7,25 @@ Shopping List is a community tool for LightOS, built with the [Light SDK](https:
 - **One list.** Products to buy at the top. Tap one to check it off: it moves down, struck through. CLEAR removes everything you bought in one tap.
 - **Categories, if you want them.** Group the list by aisle or by shop. Create, rename, reorder or delete them in Settings, set a default one, or pick one when you add a product. Without categories, the list stays a single list.
 - **Favorites.** Mark the products you buy often as favorites, from a product's screen. They are suggested as you type, with their category, and one tap adds them.
-- **Nothing more.** No account, no sync, no reminders.
+- **Share it with one other phone, if you want.** In Settings, Sharing, show a code on one Light Phone and scan it with the other: both phones then keep the same list, categories and favorites. Off by default.
+- **Nothing more.** No account, no reminders, no notifications.
 
 ## Privacy
 
-Your list, categories and favorites are stored only on your phone, in the tool's folder (visible in the Light Tool Manager, so they are part of its backups). There is no account, no analytics and no tracking.
+Your list, categories and favorites are stored on your phone, in the tool's folder (visible in the Light Tool Manager, so they are part of its backups). There is no account, no analytics and no tracking.
 
-`tool/lighttool.toml` declares no permission and the tool's code has no network access. (The final APK still lists Android's `INTERNET` permission because libraries of the Light SDK itself declare it; Shopping List never uses it.)
+As long as sharing is off, which is the default, the tool makes no network request at all.
+
+### Sharing
+
+When you share the list, the two phones exchange it through a small relay run by the developer of this tool on Cloudflare's free Workers plan. Its code is in [`relay/`](relay/).
+
+- **End-to-end encrypted.** The share code holds a random list id and a random 256-bit key. The list is encrypted on the phone with AES-256-GCM before it leaves; the relay only ever stores that encrypted copy and can't read it. The key never leaves the two phones (it is kept in the tool's private storage, not in the folder the Tool Manager backs up).
+- **No account.** The relay knows a list only by its random id and a token derived from the key. It keeps nothing else: no phone number, no name, and its code writes no logs (Workers logs are turned off).
+- **Short-lived.** A shared list nobody wrote to for 180 days is deleted from the relay. Stop Sharing forgets the code on that phone, which keeps its copy of the list.
+- **Anyone with the code can see and change the list.** Show it only to the person you share with.
+
+The tool asks for `INTERNET` and `ACCESS_NETWORK_STATE` (talking to the relay, sending changes made offline once the connection is back) and `CAMERA` (scanning the share code).
 
 ## License
 
