@@ -49,8 +49,9 @@ cd relay
 npm run deploy  # check + tests, then wrangler deploy
 ```
 
-The relay answers on `https://shoppinglist-relay.<account subdomain>.workers.dev`. That address
-is built into the tool (`RELAY_URL` in `tool/`).
+The relay answers on `https://shoppinglist-relay.shoppinglist-relay.workers.dev` (deployed on
+2026-12-18). That address is built into the tool (`RELAY_URL` in `tool/`): changing the Worker's
+name or the account's workers.dev subdomain breaks the phones already sharing a list.
 
 ## Cost
 

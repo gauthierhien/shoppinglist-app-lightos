@@ -37,7 +37,7 @@ Sharing is off by default. Without it, everything stays on your phone and the to
 - [x] SDK à jour avec `upstream` (0.4.7)
 - [x] `lighttool.toml` : `versionName = "1.1.0"`, `versionCode = 2`, `serverPackage = "com.lightos"`
 - [x] README : partage, chiffrement, Cloudflare, confidentialité
-- [ ] Relais déployé sur le compte Cloudflare de Gauthier, `RELAY_URL` réel dans `share/Relay.kt` (S7)
+- [x] Relais déployé le 2026-12-18 sur le compte Cloudflare de Gauthier : `https://shoppinglist-relay.shoppinglist-relay.workers.dev` (`RELAY_URL` dans `share/Relay.kt`)
 - [ ] Test sur le LP3 et l'émulateur : appairage par QR, synchro, hors ligne, édition simultanée, arrêt du partage
 - [ ] Captures du partage
 - [ ] PR #6 à #10 fusionnées (accord Gauthier)

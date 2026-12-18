@@ -122,7 +122,7 @@ class HttpRelay(private val baseUrl: String = RELAY_URL) : Relay {
 
     companion object {
         /** The relay deployed from `relay/` (Workers Free plan, workers.dev). */
-        const val RELAY_URL = "https://shoppinglist-relay.example.workers.dev"
+        const val RELAY_URL = "https://shoppinglist-relay.shoppinglist-relay.workers.dev"
         private val json = Json { ignoreUnknownKeys = true }
     }
 }
