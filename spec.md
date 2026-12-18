@@ -156,3 +156,11 @@ Dossier `relay/` : Worker Cloudflare en TypeScript, un Durable Object SQLite par
 - Partage actif : l'écran Sharing montre l'état (« Up to date, 10:17 PM », « Offline, changes kept », « Unavailable right now », « Not found on the relay »), Show Code pour un nouvel appairage et Stop Sharing. Arrêter le partage oublie le code sur ce téléphone seulement et garde la liste locale.
 - Un code illisible, d'une autre app ou dont la liste n'existe plus sur le relais est refusé avec un message, sans toucher à la liste locale. Le QR porte un avertissement : quiconque le scanne peut voir et modifier la liste.
 - Permissions ajoutées : `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`. Aucune requête réseau tant que le partage est désactivé.
+
+### 6.4 Synchronisation (S9, GAU-635)
+
+- Quand le tool parle au relais : à l'ouverture de la liste et à chaque retour au premier plan (une seule lecture par tranche de 30 s, pour ne pas relire en passant d'un écran à l'autre), environ 2 s après la dernière modification (les modifications rapprochées partent en une requête), et au retour du réseau quand des modifications attendent. Jamais de polling.
+- Cycle : après une modification, envoi direct avec `If-Match` (une requête si personne d'autre n'a écrit) ; en cas de 409, fusion avec la copie renvoyée et nouvel essai, une fois. À l'ouverture : lecture, fusion, envoi seulement si la fusion apporte quelque chose au relais. Ordre de grandeur : une lecture par ouverture et une écriture par série de modifications, soit bien moins de 30 requêtes par jour et par téléphone.
+- Hors ligne ou relais indisponible : les modifications restent marquées en attente et une seule tâche `LightWork` (`share-sync`) les envoie. Elle vérifie le réseau elle-même (`LightWork` n'expose pas de contrainte réseau) et demande à être relancée, avec un délai croissant, tant qu'elles n'ont pas pu partir. Elle s'arrête dès que rien n'attend.
+- États discrets, en une ligne grise en haut de la liste et seulement en cas de problème : « Offline. Your changes will be shared later. », « Offline. The list may not be up to date. », « Sharing is unavailable right now. », « Sharing stopped working. See Settings. ». L'écran Sharing donne le détail.
+- Sans partage, aucune de ces étapes ne fait de requête. La liste locale marche toujours, réseau ou pas.

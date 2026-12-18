@@ -11,6 +11,7 @@ import com.gauthierhien.shoppinglist.share.ShareState
 import com.gauthierhien.shoppinglist.share.ShareStatus
 import com.gauthierhien.shoppinglist.share.ShareStore
 import com.gauthierhien.shoppinglist.share.Sharing
+import com.gauthierhien.shoppinglist.share.SyncScheduler
 import com.gauthierhien.shoppinglist.store.FileIo
 import com.gauthierhien.shoppinglist.store.Repository
 import java.time.Instant
@@ -22,6 +23,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 
 /** The relay of relay/src/index.ts, in memory: revisions, 409 with the current copy, token check. */
@@ -315,5 +317,119 @@ class SharingTest {
         assertEquals(listOf("Dairy"), b.repo.data.value.categories.map { it.name })
         assertNull(b.repo.data.value.defaultCategoryId)
         assertEquals(dairy.id, a.repo.data.value.defaultCategoryId)
+    }
+}
+
+/** When the tool talks to the relay (spec 6.4), with a 50 ms debounce instead of 2 s. */
+class SyncSchedulerTest {
+    private class Scheduled(val phone: SharingPhone, scope: CoroutineScope) {
+        var now: Instant = Instant.parse("2026-12-17T10:00:00Z")
+        var retries = 0
+        val sync = SyncScheduler(
+            phone.sharing, scope, retryLater = { retries++ }, clock = { now }, debounceMillis = 50,
+        )
+
+        init {
+            phone.repo.onLocalChange = null
+        }
+
+        fun edit(change: (Repository) -> Unit) = run {
+            phone.later()
+            change(phone.repo)
+            sync.onLocalChange()
+        }
+    }
+
+    @Test
+    fun editsCloseTogetherGoInOneRequest() = runBlocking<Unit> {
+        val relay = FakeRelay()
+        val a = Scheduled(SharingPhone("a", relay), this)
+        val b = Scheduled(SharingPhone("b", relay), this)
+        val link = a.phone.sharing.start()
+        b.phone.sharing.join(link)
+        relay.requests = 0
+
+        a.edit { it.add("Tea") }
+        a.edit { it.add("Rice") }
+        val last = a.edit { it.add("Salt") }
+        last.join()
+        assertEquals(1, relay.requests)
+
+        b.sync.onOpen()!!.join()
+        assertEquals(setOf("Tea", "Rice", "Salt"), b.phone.names().toSet())
+        assertEquals(2, relay.requests)
+    }
+
+    @Test
+    fun comingBackToTheListSoonDoesNotFetchAgain() = runBlocking<Unit> {
+        val relay = FakeRelay()
+        val a = Scheduled(SharingPhone("a", relay), this)
+        a.phone.sharing.start()
+        relay.requests = 0
+
+        a.sync.onOpen()!!.join()
+        assertNull(a.sync.onOpen())
+        a.now = a.now.plusSeconds(10)
+        assertNull(a.sync.onOpen())
+        a.now = a.now.plusSeconds(30)
+        a.sync.onOpen()!!.join()
+        assertEquals(2, relay.requests)
+    }
+
+    @Test
+    fun withoutSharingNothingGoesOnTheNetwork() = runBlocking<Unit> {
+        val relay = FakeRelay()
+        val a = Scheduled(SharingPhone("a", relay), this)
+        a.edit { it.add("Tea") }.join()
+        a.sync.onOpen()?.join()
+        a.sync.onConnected().join()
+        assertEquals(0, relay.requests)
+        assertEquals(0, a.retries)
+        assertEquals(ShareStatus.Off, a.phone.sharing.status.value)
+    }
+
+    @Test
+    fun anOfflineEditIsSentWhenTheConnectionIsBack() = runBlocking<Unit> {
+        val relay = FakeRelay()
+        val a = Scheduled(SharingPhone("a", relay), this)
+        val b = Scheduled(SharingPhone("b", relay), this)
+        val link = a.phone.sharing.start()
+        b.phone.sharing.join(link)
+
+        relay.offline = true
+        a.edit { it.add("Tea") }.join()
+        val status = assertIs<ShareStatus.On>(a.phone.sharing.status.value)
+        assertEquals(ShareStatus.Problem.Offline, status.problem)
+        assertTrue(status.pending)
+        assertEquals(1, a.retries)
+        assertEquals(listOf("Tea"), a.phone.names())
+
+        relay.offline = false
+        a.sync.onConnected().join()
+        assertNull(assertIs<ShareStatus.On>(a.phone.sharing.status.value).problem)
+        assertFalse(a.phone.sharing.isPending())
+        b.sync.onOpen()!!.join()
+        assertEquals(listOf("Tea"), b.phone.names())
+
+        // Nothing waiting any more: the connection coming back again sends nothing.
+        relay.requests = 0
+        a.sync.onConnected().join()
+        assertEquals(0, relay.requests)
+    }
+
+    @Test
+    fun theBackgroundJobAsksToRunAgainWhileOffline() = runBlocking<Unit> {
+        val relay = FakeRelay()
+        val a = Scheduled(SharingPhone("a", relay), this)
+        a.phone.sharing.start()
+        relay.offline = true
+        a.edit { it.add("Tea") }.join()
+        assertEquals(1, a.retries)
+
+        // The job itself doesn't enqueue another copy of itself: it returns Retry.
+        assertTrue(a.sync.run(pull = false, retry = false))
+        assertEquals(1, a.retries)
+        relay.offline = false
+        assertFalse(a.sync.run(pull = false, retry = false))
     }
 }
