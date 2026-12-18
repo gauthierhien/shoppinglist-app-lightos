@@ -49,7 +49,7 @@ class ShowCodeScreen(sealedActivity: SealedLightActivity, private val link: Shar
                     QrCode(matrix, Modifier.fillMaxWidth(0.8f).aspectRatio(1f))
                 }
                 LightText(
-                    text = "On the other Light Phone, open Shopping List, then Settings, Sharing, Scan Code.",
+                    text = "On the other Light Phone, open Shopping List, then Settings, Sharing, SCAN CODE.",
                     variant = LightTextVariant.Copy,
                     modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()),
                 )
