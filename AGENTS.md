@@ -2,6 +2,8 @@
 
 This repo is a clone of [lightphone/light-sdk](https://github.com/lightphone/light-sdk) (remote `upstream`, SDK 0.4.4). The tool lives only in `tool/` (`com.gauthierhien.shoppinglist`, label "Shopping List"); everything else is the SDK and stays untouched so `git pull upstream main` keeps working. Always pass `-R gauthierhien/shoppinglist-app-lightos` to `gh` (plain `gh` resolves to upstream). Commits use code@hien.design (repo-local git config). The Release and Release Preview workflows are deleted (they need Light's secrets); keep them deleted on upstream merges.
 
+`README.md` (with `screenshots/`) presents the tool and is ours: keep our version on upstream merges.
+
 Naming: "shoppinglist" for everything internal (folder, repo, package, data folder), "Shopping List" for everything the user sees.
 
 Spec: `spec.md` (French). Linear project: "Shopping List App LightOS" (P-GAU-30). Port of the iOS draft `~/Projects/groceries-app`.
