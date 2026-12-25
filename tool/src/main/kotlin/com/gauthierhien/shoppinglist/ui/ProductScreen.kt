@@ -31,7 +31,7 @@ class ProductScreen(sealedActivity: SealedLightActivity, private val id: String)
 
     @Composable
     override fun Content() {
-        repo.data.collectAsState().value // recompose when the product changes
+        val data = repo.data.collectAsState().value // recompose when the product changes
         val item = repo.find(id) ?: return
 
         Scaffold {
@@ -45,7 +45,7 @@ class ProductScreen(sealedActivity: SealedLightActivity, private val id: String)
                 // Gauthier's idea, kept after the spike: a plain field, tap to switch.
                 ValueField(
                     "Favorite",
-                    if (Favorites.isFavorite(repo.data.value, item)) "ON" else "OFF",
+                    if (Favorites.isFavorite(data, item)) "ON" else "OFF",
                     onClick = { repo.toggleFavorite(id) },
                 )
             }
